@@ -1,0 +1,168 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: var(--font-instrument-serif), "Iowan Old Style", Georgia, serif;
+
+  --color-canvas: #ffffff;
+  --color-mist: #f7f9fc;
+  --color-ice: #eaf4ff;
+  --color-brand: #2563eb;
+  --color-brand-600: #1d4ed8;
+  --color-brand-700: #1e40af;
+  --color-electric: #60a5fa;
+  --color-navy: #0b1220;
+  --color-ink: #111827;
+  --color-slate: #64748b;
+  --color-line: #e2e8f0;
+  --color-lilac: #ede9fe;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --shadow-hairline: 0 0 0 1px rgb(15 23 42 / 0.06);
+  --shadow-float: 0 1px 1px rgb(15 23 42 / 0.04), 0 8px 24px -6px rgb(15 23 42 / 0.12), 0 30px 60px -30px rgb(30 64 175 / 0.25);
+  --shadow-pop: 0 0 0 1px rgb(15 23 42 / 0.06), 0 12px 32px -8px rgb(15 23 42 / 0.18);
+
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-fade-in: fade-in 0.2s ease-out both;
+  --animate-pulse-dot: pulse-dot 1.4s ease-in-out infinite;
+
+  @keyframes shimmer {
+    from { background-position: -400px 0; }
+    to { background-position: 400px 0; }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(2px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 0.35; }
+    50% { opacity: 1; }
+  }
+}
+
+/* Document fonts (preview). The PDF service embeds the same files. */
+@font-face { font-family: "SF EB Garamond"; src: url(/fonts/eb-garamond-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "SF EB Garamond"; src: url(/fonts/eb-garamond-latin-400-italic.woff2) format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "SF EB Garamond"; src: url(/fonts/eb-garamond-latin-500-normal.woff2) format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "SF EB Garamond"; src: url(/fonts/eb-garamond-latin-600-normal.woff2) format("woff2"); font-weight: 600 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "SF Source Serif"; src: url(/fonts/source-serif-4-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "SF Source Serif"; src: url(/fonts/source-serif-4-latin-400-italic.woff2) format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "SF Source Serif"; src: url(/fonts/source-serif-4-latin-600-normal.woff2) format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "SF Source Serif"; src: url(/fonts/source-serif-4-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "SF Inter"; src: url(/fonts/inter-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "SF Inter"; src: url(/fonts/inter-latin-500-normal.woff2) format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "SF Inter"; src: url(/fonts/inter-latin-600-normal.woff2) format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "SF Inter"; src: url(/fonts/inter-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+    font-feature-settings: "ss01", "cv11";
+  }
+  ::selection {
+    background: rgb(96 165 250 / 0.28);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .text-balance { text-wrap: balance; }
+  .text-pretty { text-wrap: pretty; }
+
+  .paper-shadow {
+    box-shadow: 0 0 0 1px rgb(15 23 42 / 0.06), 0 2px 4px rgb(15 23 42 / 0.04), 0 24px 48px -16px rgb(15 23 42 / 0.18);
+  }
+
+  /* Atmospheric hero light: layered radial fields rather than generic blobs. */
+  .atmosphere {
+    background:
+      radial-gradient(120% 70% at 50% -10%, rgb(96 165 250 / 0.55) 0%, rgb(147 197 253 / 0.35) 28%, rgb(234 244 255 / 0.6) 52%, rgb(255 255 255 / 0) 75%),
+      radial-gradient(40% 35% at 18% 18%, rgb(196 181 253 / 0.28) 0%, transparent 70%),
+      radial-gradient(38% 30% at 85% 12%, rgb(125 211 252 / 0.35) 0%, transparent 70%),
+      linear-gradient(180deg, #dbeafe 0%, #eef6ff 35%, #ffffff 70%);
+  }
+  .atmosphere-soft {
+    background:
+      radial-gradient(90% 80% at 50% 0%, rgb(147 197 253 / 0.45) 0%, rgb(219 234 254 / 0.5) 40%, transparent 75%),
+      radial-gradient(30% 40% at 15% 80%, rgb(196 181 253 / 0.22), transparent 70%),
+      linear-gradient(180deg, #eaf4ff, #ffffff);
+  }
+  .grain {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.35;
+    mix-blend-mode: soft-light;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  .hairline-grid {
+    background-image:
+      linear-gradient(to right, rgb(148 163 184 / 0.12) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(148 163 184 / 0.12) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+  }
+  .skeleton {
+    background: linear-gradient(90deg, #eef2f7 0%, #f7f9fc 40%, #eef2f7 80%);
+    background-size: 800px 100%;
+    animation: var(--animate-shimmer);
+    border-radius: 6px;
+  }
+
+  /* Thin, quiet scrollbars for panels. */
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(148 163 184 / 0.5) transparent;
+  }
+  .scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+  .scroll-thin::-webkit-scrollbar-thumb { background: rgb(148 163 184 / 0.45); border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+  .scroll-thin::-webkit-scrollbar-track { background: transparent; }
+
+  .kbd {
+    @apply inline-flex h-5 min-w-5 items-center justify-center rounded border border-line bg-white px-1 font-sans text-[11px] font-medium text-slate;
+  }
+}
+
+@layer components {
+  .prose-sf { @apply text-[15.5px] leading-[1.75] text-ink/75; }
+  .prose-sf h2 { @apply mt-14 scroll-mt-28 font-display text-[32px] leading-tight tracking-[-0.015em] text-navy; }
+  .prose-sf h3 { @apply mt-8 text-[17px] font-medium text-navy; }
+  .prose-sf p { @apply mt-4; }
+  .prose-sf ul { @apply mt-4 list-disc space-y-2 pl-5 marker:text-slate-400; }
+  .prose-sf ol { @apply mt-4 list-decimal space-y-2 pl-5 marker:text-slate-400; }
+  .prose-sf a { @apply text-brand underline-offset-4 hover:underline; }
+  .prose-sf strong { @apply font-medium text-ink; }
+  .prose-sf table { @apply mt-5 w-full border-collapse text-[14px]; }
+  .prose-sf th { @apply border-b border-line py-2 text-left text-xs font-medium uppercase tracking-wider text-slate; }
+  .prose-sf td { @apply border-b border-line py-2 tabular-nums; }
+  .prose-sf .callout { @apply mt-6 rounded-lg border border-line bg-mist px-4 py-3 text-[14px]; }
+}
