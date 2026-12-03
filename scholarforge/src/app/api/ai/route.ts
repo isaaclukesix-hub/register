@@ -1,0 +1,131 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { NextResponse } from "next/server";
+import { aiRequestSchema, discoverResultSchema, reviewResultSchema, textResultSchema, type AiRequest } from "@/lib/ai/schema";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { getServerUser } from "@/lib/supabase/server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
+
+const INTEGRITY = `Absolute rules:
+- Never invent or imply facts that are not in the student's text: no new awards, titles, leadership roles, employers, numbers, hours, statistics, grades, results or credentials.
+- Never inflate scope (for example "led" when the text says "helped", or "the team" becoming "a team of 20").
+- If a stronger version would need a fact that is missing, keep the claim modest and ask for that fact in needsInfo instead.
+- Keep the student's voice: plain, specific, honest. No buzzwords, no exaggeration.`;
+
+const SYSTEM = `You are the writing assistant inside ScholarForge, a tool that helps high school students build résumés and academic records.
+${INTEGRITY}
+Write in US English. Résumé bullets start with a past-tense action verb (present tense for current roles), omit personal pronouns, and end without a period.`;
+
+const TEXT_INSTRUCTIONS: Record<string, string> = {
+  improve: "Improve this résumé text: tighten the wording and make the contribution and its result clearer, using only what it already says.",
+  action_verbs: "Revise this résumé text so it leads with a precise, strong action verb that accurately describes what the student did.",
+  shorten: "Shorten this résumé text while keeping every fact. Aim for roughly 60% of the original length.",
+  clarity: "Rewrite this résumé text for clarity: simple structure, concrete words, easy to scan.",
+  rewrite: "Rewrite this résumé text with a different structure, keeping every fact and adding none.",
+};
+
+function setupError() {
+  return NextResponse.json(
+    {
+      error: "not_configured",
+      message: "The AI assistant isn't set up on this server. Add ANTHROPIC_API_KEY to the environment to enable it.",
+    },
+    { status: 503 },
+  );
+}
+
+// Simple per-instance rate limit. Use a shared store (e.g. Redis) for multi-instance deployments.
+const hits = new Map<string, number[]>();
+function rateLimited(key: string) {
+  const now = Date.now();
+  const recent = (hits.get(key) ?? []).filter((t) => now - t < 60_000);
+  recent.push(now);
+  hits.set(key, recent);
+  if (hits.size > 5000) hits.clear();
+  return recent.length > 20;
+}
+
+export async function GET() {
+  return NextResponse.json({ configured: Boolean(process.env.ANTHROPIC_API_KEY), model: MODEL });
+}
+
+export async function POST(req: Request) {
+  if (!process.env.ANTHROPIC_API_KEY) return setupError();
+
+  // In cloud mode, require a signed-in user so the endpoint isn't an open proxy.
+  let who = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "anon";
+  if (isSupabaseConfigured) {
+    const user = await getServerUser();
+    if (!user) return NextResponse.json({ error: "unauthorized", message: "Sign in to use the assistant." }, { status: 401 });
+    who = user.id;
+  }
+  if (rateLimited(who)) return NextResponse.json({ error: "rate_limited", message: "Too many requests. Try again in a minute." }, { status: 429 });
+
+  let body: AiRequest;
+  try {
+    body = aiRequestSchema.parse(await req.json());
+  } catch {
+    return NextResponse.json({ error: "bad_request", message: "The request was not understood." }, { status: 400 });
+  }
+
+  const client = new Anthropic();
+  try {
+    if (body.action === "review") {
+      const result = await run(
+        client,
+        `Review the structure of this ${body.purpose} résumé outline. Suggest missing sections the student might add if they have relevant experience (phrase these as questions, never assume they do), better section order for the purpose, and clarity or consistency issues. Up to 6 items, most useful first.\n\n<outline>\n${body.outline}\n</outline>`,
+        reviewResultSchema,
+        2000,
+      );
+      return NextResponse.json(result);
+    }
+    if (body.action === "discover") {
+      const known = body.known.length ? `\nThey have already listed: ${body.known.join("; ")}.` : "";
+      const result = await run(
+        client,
+        `Write 6 friendly, specific questions that help a high school student remember experiences they may have left off their résumé${body.focus ? `, focused on ${body.focus}` : ""}. Ask about things students commonly forget (informal jobs, family responsibilities, self-directed projects, roles within clubs, summer programs). Do not assume they did any of them.${known}`,
+        discoverResultSchema,
+        1500,
+      );
+      return NextResponse.json(result);
+    }
+    const ctx = body.context ? `\nIt appears in: ${body.context}.` : "";
+    const result = await run(client, `${TEXT_INSTRUCTIONS[body.action]}${ctx}\n\n<text>\n${body.text}\n</text>`, textResultSchema, 1500);
+    return NextResponse.json(result);
+  } catch (err) {
+    return errorResponse(err);
+  }
+}
+
+class RefusedError extends Error {}
+
+async function run<T>(client: Anthropic, prompt: string, schema: Parameters<typeof betaZodOutputFormat>[0], maxTokens: number): Promise<T> {
+  const response = await client.beta.messages.parse({
+    model: MODEL,
+    max_tokens: maxTokens,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    system: SYSTEM,
+    output_config: { effort: "low", format: betaZodOutputFormat(schema) },
+    messages: [{ role: "user", content: prompt }],
+  });
+  if (response.stop_reason === "refusal") throw new RefusedError();
+  if (!response.parsed_output) throw new Error("The response could not be parsed.");
+  return response.parsed_output as T;
+}
+
+function errorResponse(err: unknown) {
+  if (err instanceof RefusedError) return NextResponse.json({ error: "refused", message: "The assistant couldn't help with this text. Try rephrasing it." }, { status: 422 });
+  if (err instanceof Anthropic.AuthenticationError) return NextResponse.json({ error: "not_configured", message: "The server's ANTHROPIC_API_KEY was rejected. Check the key." }, { status: 503 });
+  if (err instanceof Anthropic.RateLimitError) return NextResponse.json({ error: "rate_limited", message: "The AI service is busy. Try again shortly." }, { status: 429 });
+  if (err instanceof Anthropic.APIError) {
+    console.error("AI request failed", err.status, err.message);
+    return NextResponse.json({ error: "upstream", message: "The AI service returned an error. Try again." }, { status: 502 });
+  }
+  console.error("AI request failed", err);
+  return NextResponse.json({ error: "server", message: "Something went wrong. Try again." }, { status: 500 });
+}

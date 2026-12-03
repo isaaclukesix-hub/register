@@ -26,8 +26,7 @@ const STATUSES: { value: CourseStatus; label: string }[] = [
   { value: "withdrawn", label: "Withdrawn" },
 ];
 
-const COLS = ["name", "subject", "level", "grade", "att", "earn", "sem", "status"] as const;
-type Col = (typeof COLS)[number];
+type Col = "name" | "subject" | "level" | "grade" | "att" | "earn" | "sem" | "status";
 
 const cell =
   "h-8 w-full rounded-[5px] border border-transparent bg-transparent px-1.5 text-[13px] text-ink hover:border-line focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/15";
