@@ -263,6 +263,9 @@ export function parseTranscriptText(text: string): ImportResult {
       if (/[a-z]{3,}/i.test(line) && /\b(A|B|C|D|F)[+-]?\b/.test(line)) skipped.push(`Line ${i + 1}: ${line}`);
       return;
     }
+    // A trailing level column ("English 10  H  A  1.0") is a level, not part of the name.
+    const levelCol = /\s+(H|HON|AP|IB|DE|CP)$/.exec(name.trim());
+    if (levelCol) name = name.trim().slice(0, -levelCol[0].length);
     const prefix = LEVEL_PREFIX.exec(name);
     terms.set(current.key, current);
     courses.push({
@@ -272,7 +275,7 @@ export function parseTranscriptText(text: string): ImportResult {
       grade: grade.toUpperCase(),
       credits: toCredits(credits.startsWith(".") ? `0${credits}` : credits),
       subject: detectSubject(name),
-      level: detectLevel(name, prefix?.[1] ?? ""),
+      level: detectLevel(name, `${prefix?.[1] ?? ""} ${levelCol?.[1] ?? ""}`),
       semester: semesterOf(name),
       warnings: [],
     });

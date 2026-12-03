@@ -39,6 +39,8 @@ export interface WorkspaceStore {
   mode: "local" | "cloud";
   load(): Promise<Workspace>;
   persist(change: Change, ws: Workspace): Promise<void>;
+  /** Synchronous save for page unload, where async work can't finish. Local mode only. */
+  persistSync?(ws: Workspace): void;
   /** Removes every record the user owns. */
   wipe(): Promise<void>;
 }
@@ -81,6 +83,14 @@ export class LocalStore implements WorkspaceStore {
           ? "Browser storage is full. Remove a large school logo or old versions and try again."
           : "Could not save to browser storage.",
       );
+    }
+  }
+
+  persistSync(ws: Workspace): void {
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify(ws));
+    } catch {
+      // Storage full or unavailable; the save indicator already reports errors.
     }
   }
 

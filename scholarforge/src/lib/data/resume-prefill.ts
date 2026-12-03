@@ -22,8 +22,8 @@ export function prefillResume(r: Resume, opts: { achievements?: Achievement[]; t
         ...s,
         entries: [
           newEntry({
-            title: t.school.name || "School name",
-            organization: year ? `High School Diploma, expected ${year}` : "High School Diploma",
+            title: year ? `High School Diploma (expected ${year})` : "High School Diploma",
+            organization: t.school.name || undefined,
             location: t.school.address,
             endDate: year && /^\d{4}$/.test(year) ? `${year}-06` : undefined,
             detail: parts.length ? parts.join(" · ") : undefined,

@@ -156,10 +156,16 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onUnload = (e: BeforeUnloadEvent) => {
-      if (pending.current.size > 0) {
-        void flush();
-        e.preventDefault();
+      if (pending.current.size === 0 || !store) return;
+      if (store.persistSync) {
+        // Local mode: write synchronously so nothing is lost on reload or navigation.
+        store.persistSync(wsRef.current);
+        pending.current.clear();
+        return;
       }
+      // Cloud mode: start saving and ask the browser to confirm leaving.
+      void flush();
+      e.preventDefault();
     };
     const onHide = () => {
       if (document.visibilityState === "hidden") void flush();
@@ -170,7 +176,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("beforeunload", onUnload);
       document.removeEventListener("visibilitychange", onHide);
     };
-  }, [flush]);
+  }, [flush, store]);
 
   const mutate = useCallback(
     (fn: (w: Workspace) => Workspace, changes: Change[]) => {

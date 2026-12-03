@@ -330,10 +330,10 @@ function EntryRow({
       </div>
       {open ? (
         <div className="grid gap-3 border-t border-line px-3 py-3 sm:grid-cols-2">
-          <Field label={isEducation ? "School or program" : "Title or role"}>
+          <Field label={isEducation ? "Diploma or program" : "Title or role"}>
             {(id) => <Input id={id} value={e.title} onChange={(ev) => set((x) => ({ ...x, title: ev.target.value }), `t:${e.id}`)} />}
           </Field>
-          <Field label={isEducation ? "Diploma or credential" : "Organization"} optional>
+          <Field label={isEducation ? "School" : "Organization"} optional>
             {(id) => <Input id={id} value={e.organization ?? ""} onChange={(ev) => set((x) => ({ ...x, organization: ev.target.value || undefined }), `o:${e.id}`)} />}
           </Field>
           <Field label="Location" optional>

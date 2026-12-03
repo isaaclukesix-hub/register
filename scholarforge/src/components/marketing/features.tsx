@@ -35,7 +35,7 @@ function Copy({ eyebrow, title, body, points }: { eyebrow: string; title: string
 
 export function Features() {
   return (
-    <section id="features" className="scroll-mt-24 space-y-28 py-24 sm:space-y-40 sm:py-32">
+    <section id="features" className="scroll-mt-24 space-y-28 overflow-x-clip py-24 sm:space-y-40 sm:py-32">
       <TranscriptFeature />
       <ResumeFeature />
       <IntelligenceFeature />

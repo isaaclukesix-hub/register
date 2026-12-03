@@ -86,6 +86,7 @@ export const DOCUMENT_CSS = `
 .sfd p.text{margin-bottom:2pt}
 .sfd .inline-list{line-height:1.5}
 .sfd.ats .entry .o{font-style:normal}
+.sfd.ats .sh,.sfd.ats .name,.sfd.ats .k,.sfd.ats th{letter-spacing:0 !important}
 `;
 
 /** @font-face rules for document fonts, using public URLs (preview) or data URLs (PDF). */
