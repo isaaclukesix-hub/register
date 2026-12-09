@@ -161,14 +161,14 @@ export function CoursesPanel({ t, apply }: { t: Transcript; apply: Apply }) {
           const g = computeGpa(courses, t.policy);
           const isCollapsed = collapsed[term.id];
           return (
-            <section key={term.id} className="rounded-lg border border-line" aria-label={term.label}>
-              <header className="flex flex-wrap items-center gap-2 border-b border-line bg-mist/60 px-2 py-1.5">
+            <section key={term.id} className="@container rounded-lg border border-line" aria-label={term.label}>
+              <header className="flex items-center gap-2 border-b border-line bg-mist/60 px-2 py-1.5">
                 <IconButton label={isCollapsed ? `Expand ${term.label}` : `Collapse ${term.label}`} size="xs" onClick={() => setCollapsed((s) => ({ ...s, [term.id]: !isCollapsed }))}>
                   <ChevronDown className={cn("transition-transform", isCollapsed && "-rotate-90")} />
                 </IconButton>
-                <input aria-label="Year label" value={term.label} onChange={(e) => setTerm(term.id, { label: e.target.value }, "label")} className={cn(cell, "w-40 font-medium")} />
-                <input aria-label="School year" value={term.schoolYear} placeholder="2025–2026" onChange={(e) => setTerm(term.id, { schoolYear: e.target.value }, "year")} className={cn(cell, "w-28 text-slate")} />
-                <span className="ml-auto text-xs tabular-nums text-slate">
+                <input aria-label="Year label" value={term.label} onChange={(e) => setTerm(term.id, { label: e.target.value }, "label")} className={cn(cell, "min-w-0 max-w-44 flex-1 font-medium")} />
+                <input aria-label="School year" value={term.schoolYear} placeholder="2025–2026" onChange={(e) => setTerm(term.id, { schoolYear: e.target.value }, "year")} className={cn(cell, "w-24 shrink-0 text-slate")} />
+                <span className="ml-auto hidden shrink-0 whitespace-nowrap text-xs tabular-nums text-slate @xl:inline">
                   {courses.length} courses · {formatGpa(g.weighted, t.policy.precision)} W · {formatGpa(g.unweighted, t.policy.precision)} UW · {formatCredits(g.creditsEarned)} cr
                 </span>
                 <Menu

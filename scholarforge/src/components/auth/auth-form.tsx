@@ -29,7 +29,7 @@ export function LocalModeNotice() {
           <HardDrive className="size-4 text-brand" /> Accounts aren&apos;t enabled here yet
         </p>
         <p className="mt-2 text-[13px] leading-relaxed text-slate">
-          This deployment runs in local workspace mode: everything you create is saved privately in this browser, with no sign-up needed. Accounts and cloud sync turn on when the site owner connects Supabase.
+          This deployment runs in local workspace mode: everything you create is saved privately in this browser, with no sign-up needed. Accounts are not enabled on this site.
         </p>
       </div>
       <ButtonLink href="/app" variant="dark" size="lg" className="w-full">

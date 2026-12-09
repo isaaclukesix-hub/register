@@ -100,7 +100,7 @@ export function TemplateGallery({ initialType = "transcript", initialTemplate }:
                   <span className="text-[14px] font-medium text-ink">{t.name}</span>
                   {t.atsFriendly ? <span className="rounded bg-ice px-1.5 py-0.5 text-[10.5px] font-medium text-brand-700">ATS</span> : null}
                 </div>
-                <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-slate">{t.description}</p>
+                <p className="mt-0.5 text-[12.5px] leading-snug text-slate text-pretty">{t.description}</p>
               </button>
             </li>
           ))}

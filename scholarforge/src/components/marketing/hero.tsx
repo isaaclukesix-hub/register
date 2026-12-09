@@ -7,7 +7,7 @@ import { Paper } from "@/components/documents/paper";
 import { TranscriptDocument } from "@/components/documents/transcript-document";
 import { ResumeDocument } from "@/components/documents/resume-document";
 import { sampleResume, sampleTranscript } from "@/lib/data/sample";
-import { AppWindow, AssistantCard, GpaCard, ProgressCard } from "./widgets";
+import { AppWindow } from "./widgets";
 
 const transcript = sampleTranscript();
 const resume = sampleResume();
@@ -31,8 +31,6 @@ export function Hero() {
   const tilt = useTransform(scrollYProgress, [0, 0.6], [14, 0]);
   const lift = useTransform(scrollYProgress, [0, 1], [0, -80]);
   const leftY = useTransform(scrollYProgress, [0, 1], [0, -160]);
-  const rightY = useTransform(scrollYProgress, [0, 1], [0, -220]);
-  const lowY = useTransform(scrollYProgress, [0, 1], [0, -120]);
 
   return (
     <section ref={ref} className="relative overflow-hidden">
@@ -42,12 +40,8 @@ export function Hero() {
 
       <div className="mx-auto max-w-[1180px] px-5 pb-10 pt-36 sm:pt-44">
         <motion.div initial="hidden" animate="show" className="mx-auto flex max-w-4xl flex-col items-center text-center">
-          <motion.p
-            variants={fade(0)}
-            className="mb-7 inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/55 px-3 py-1 text-[12.5px] text-ink/75 shadow-[0_1px_0_rgb(255_255_255/0.8)_inset] backdrop-blur"
-          >
-            <span className="size-1.5 rounded-full bg-brand" />
-            Transcripts and résumés for every kind of high school
+          <motion.p variants={fade(0)} className="mb-8 text-[13.5px] text-ink/55">
+            Transcripts and résumés for public, private and homeschool students
           </motion.p>
 
           <motion.h1
@@ -62,17 +56,17 @@ export function Hero() {
           </motion.h1>
 
           <motion.p variants={fade(0.45)} className="mt-7 max-w-xl text-[17px] leading-relaxed text-ink/65 sm:text-lg text-pretty">
-            Build professional high school transcripts and résumés that capture everything you&apos;ve accomplished and prepare
-            you for what&apos;s next.
+            Record every course, grade and activity once. ScholarForge calculates the GPA, lays out the transcript and builds the
+            résumé, ready to print or send as a PDF.
           </motion.p>
 
           <motion.div variants={fade(0.6)} className="mt-9 flex flex-col items-center gap-3 sm:flex-row">
-            <ButtonLink href="/sign-up" size="lg" variant="dark" className="group w-56 sm:w-auto">
-              Get Started Free
+            <ButtonLink href="/sign-up" size="lg" variant="dark" className="group w-60 sm:w-auto">
+              Start free
               <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
             </ButtonLink>
-            <ButtonLink href="/templates" size="lg" variant="secondary" className="w-56 sm:w-auto">
-              Explore Templates
+            <ButtonLink href="/demo" native size="lg" variant="secondary" className="w-60 sm:w-auto">
+              Explore a sample workspace
             </ButtonLink>
           </motion.div>
         </motion.div>
@@ -116,11 +110,11 @@ export function Hero() {
 
           {/* floating résumé */}
           <motion.div
-            initial={{ opacity: 0, x: -40, rotate: -6 }}
-            animate={{ opacity: 1, x: 0, rotate: -4 }}
+            initial={{ opacity: 0, x: 40, rotate: 6 }}
+            animate={{ opacity: 1, x: 0, rotate: 3 }}
             transition={{ duration: 1.1, delay: 0.9, ease }}
             style={{ y: leftY }}
-            className="absolute -left-6 top-24 hidden w-[230px] lg:block"
+            className="absolute -right-10 top-28 -z-10 hidden w-[250px] lg:block"
             aria-hidden
           >
             <Paper margin={0.5} firstPageOnly>
@@ -128,40 +122,8 @@ export function Hero() {
             </Paper>
           </motion.div>
 
-          <motion.div
-            initial={{ opacity: 0, x: 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 1, delay: 1.05, ease }}
-            style={{ y: rightY }}
-            className="absolute -right-4 top-10 hidden lg:block"
-            aria-hidden
-          >
-            <GpaCard transcript={transcript} />
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 40 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1, delay: 1.2, ease }}
-            style={{ y: lowY }}
-            className="absolute -left-10 bottom-10 hidden xl:block"
-            aria-hidden
-          >
-            <ProgressCard transcript={transcript} />
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 40 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1, delay: 1.35, ease }}
-            style={{ y: rightY }}
-            className="absolute -right-10 bottom-0 hidden md:block"
-            aria-hidden
-          >
-            <AssistantCard />
-          </motion.div>
         </div>
-        <p className="mt-8 text-center text-xs text-slate">Shown with a fictional student. Your records stay private by default.</p>
+        <p className="mt-8 text-center text-xs text-slate">Avery Morgan is a fictional student. No account needed to explore.</p>
       </div>
     </section>
   );

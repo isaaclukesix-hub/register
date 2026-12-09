@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "functions": {
+    "src/app/api/pdf/route.ts": { "memory": 1769, "maxDuration": 60 },
+    "src/app/api/ai/route.ts": { "maxDuration": 60 },
+    "src/app/api/import/route.ts": { "maxDuration": 30 }
+  }
+}

@@ -1,6 +1,6 @@
 "use client";
 import { motion } from "motion/react";
-import { Check, FileDown, Lightbulb, Type } from "lucide-react";
+import { Check, FileDown, Lightbulb } from "lucide-react";
 import { sampleResume, sampleTranscript } from "@/lib/data/sample";
 import { computeGpa, computeSubjectGpas, formatCredits, formatGpa } from "@/lib/gpa/engine";
 import { Paper } from "@/components/documents/paper";
@@ -49,7 +49,7 @@ function TranscriptFeature() {
   return (
     <div className="mx-auto grid max-w-[1120px] items-center gap-14 px-6 lg:grid-cols-[1fr_1.15fr]">
       <Copy
-        eyebrow="Professional transcripts"
+        eyebrow="Transcripts"
         title="A transcript that reads like it came from a registrar."
         body="Build accurate, organized transcripts with configurable GPA scales, course credits, academic years and institutional information. Every policy is printed on the document so readers know exactly how the numbers were calculated."
         points={[
@@ -65,11 +65,14 @@ function TranscriptFeature() {
           whileInView={{ opacity: 1, y: 0, rotate: 0 }}
           viewport={{ once: true, margin: "-100px" }}
           transition={{ duration: 1, ease }}
-          className="relative mx-auto max-w-[520px]"
+          className="relative mx-auto max-w-[560px]"
         >
-          <Paper margin={0.55} firstPageOnly>
-            <TranscriptDocument transcript={transcript} />
-          </Paper>
+          {/* A close crop of the header and first year, so this reads differently from the hero. */}
+          <div className="h-[380px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_72%,transparent)] sm:h-[440px]">
+            <Paper margin={0.55} firstPageOnly>
+              <TranscriptDocument transcript={transcript} />
+            </Paper>
+          </div>
           <motion.div
             initial={{ opacity: 0, x: 20 }}
             whileInView={{ opacity: 1, x: 0 }}
@@ -125,7 +128,7 @@ function ResumeFeature() {
       </div>
       <div className="order-1 lg:order-2">
         <Copy
-          eyebrow="Intelligent résumés"
+          eyebrow="Résumés"
           title="One record. A résumé for every opportunity."
           body="Turn academic accomplishments, work experience, leadership and activities into polished résumés. Keep separate versions for college, scholarship, job, internship and leadership applications without retyping a thing."
           points={["Fifteen section types, reordered by drag and drop", "ATS-friendly single-column template", "Margins, typography and one-page fitting"]}
@@ -144,7 +147,10 @@ function IntelligenceFeature() {
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_80%_at_85%_0%,rgb(37_99_235/0.45),transparent_70%),radial-gradient(40%_60%_at_0%_100%,rgb(139_92_246/0.18),transparent_70%)]" />
         <div className="relative grid gap-12 lg:grid-cols-[1fr_1.1fr]">
           <Reveal>
-            <p className="text-[12.5px] font-medium uppercase tracking-[0.16em] text-electric">Academic intelligence</p>
+            <p className="flex items-center gap-2.5 text-[13px] font-medium text-white/60">
+              <span aria-hidden className="h-px w-6 bg-electric" />
+              Academic intelligence
+            </p>
             <h3 className="mt-4 font-display text-[36px] leading-[1.05] tracking-[-0.02em] sm:text-[46px]">Know exactly where you stand.</h3>
             <p className="mt-5 max-w-md text-[16px] leading-relaxed text-white/65">
               Weighted and unweighted GPA, credits earned, and graduation progress, calculated by subject, semester and year. Every
@@ -157,7 +163,7 @@ function IntelligenceFeature() {
                 ["Credits", formatCredits(overall.creditsEarned)],
               ].map(([k, v]) => (
                 <div key={k} className="bg-navy/80 px-4 py-4">
-                  <p className="text-[11px] uppercase tracking-wider text-white/50">{k}</p>
+                  <p className="text-[12px] text-white/50">{k}</p>
                   <p className="mt-1 font-display text-4xl tabular-nums">{v}</p>
                 </div>
               ))}
@@ -178,7 +184,7 @@ function IntelligenceFeature() {
                       whileInView={{ scaleX: (s.unweighted ?? 0) / 4 }}
                       viewport={{ once: true }}
                       transition={{ duration: 1.1, delay: i * 0.08, ease }}
-                      className="h-full origin-left rounded-full bg-gradient-to-r from-brand to-electric"
+                      className="h-full origin-left rounded-full bg-electric"
                     />
                   </div>
                 </li>
@@ -200,7 +206,7 @@ function DiscoveryFeature() {
   return (
     <div className="mx-auto grid max-w-[1120px] items-center gap-14 px-6 lg:grid-cols-[1fr_1.1fr]">
       <Copy
-        eyebrow="AI-powered achievement discovery"
+        eyebrow="Achievement discovery"
         title="Find the accomplishments you forgot you had."
         body="Guided questions help students recall mentoring, organizing, service and independent work, then the assistant helps phrase it clearly. It works only from what you tell it, and you review every suggestion."
         points={["Never invents awards, titles, numbers or experience", "Accept, reject or regenerate every suggestion", "Only the text being edited is sent for rewriting"]}
@@ -242,31 +248,40 @@ function ExportFeature() {
     <div className="mx-auto max-w-[1120px] px-6">
       <div className="grid items-center gap-14 rounded-3xl border border-line bg-[linear-gradient(180deg,#f7f9fc,#fff)] px-6 py-14 sm:px-14 lg:grid-cols-[1fr_1fr]">
         <Copy
-          eyebrow="Professional document export"
+          eyebrow="PDF export"
           title="Print-ready PDFs. No watermark. Ever."
           body="Download high-resolution US Letter PDFs with crisp, selectable text, preserved typography and page breaks that fall between sections, not through them."
         />
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line">
-          {[
-            { icon: FileDown, k: "Format", v: "PDF · US Letter 8.5 × 11 in" },
-            { icon: Type, k: "Text", v: "Vector, selectable, searchable" },
-            { icon: Check, k: "Branding", v: "None added to your documents" },
-            { icon: Lightbulb, k: "Filenames", v: "Morgan_Avery_Transcript_2027.pdf" },
-          ].map((x, i) => (
-            <motion.div
-              key={x.k}
-              initial={{ opacity: 0 }}
-              whileInView={{ opacity: 1 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, delay: i * 0.08 }}
-              className="bg-white p-5"
-            >
-              <x.icon className="size-4 text-brand" strokeWidth={1.75} />
-              <p className="mt-4 text-[11px] uppercase tracking-wider text-slate">{x.k}</p>
-              <p className="mt-1 break-words text-[13.5px] text-navy">{x.v}</p>
-            </motion.div>
-          ))}
-        </div>
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-80px" }}
+          transition={{ duration: 0.8, ease }}
+          className="overflow-hidden rounded-xl border border-line bg-white shadow-[0_1px_2px_rgb(15_23_42/0.04),0_24px_48px_-32px_rgb(15_23_42/0.35)]"
+        >
+          <div className="flex items-center gap-3 border-b border-line px-5 py-4">
+            <span className="flex h-9 w-7 items-end justify-center rounded-[3px] border border-line bg-mist pb-1 text-[7.5px] font-semibold tracking-wide text-brand">PDF</span>
+            <div className="min-w-0">
+              <p className="truncate font-mono text-[12.5px] text-navy">Morgan_Avery_Transcript_2027.pdf</p>
+              <p className="text-[11.5px] text-slate">Generated just now · ready to send</p>
+            </div>
+            <FileDown className="ml-auto size-4 shrink-0 text-slate" strokeWidth={1.75} />
+          </div>
+          <dl className="divide-y divide-line text-[13px]">
+            {[
+              ["Page size", "US Letter, 8.5 × 11 in"],
+              ["Text", "Vector, selectable, searchable"],
+              ["Fonts", "Embedded, so it prints the same everywhere"],
+              ["Page breaks", "Never through a table row or after a heading"],
+              ["Branding", "None. It's your document."],
+            ].map(([k, v]) => (
+              <div key={k} className="grid grid-cols-[7.5rem_1fr] gap-3 px-5 py-3">
+                <dt className="text-slate">{k}</dt>
+                <dd className="text-navy">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </motion.div>
       </div>
     </div>
   );

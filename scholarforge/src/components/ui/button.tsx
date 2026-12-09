@@ -48,11 +48,20 @@ export function ButtonLink({
   size = "md",
   className,
   children,
+  native,
   ...rest
-}: { href: string; variant?: Variant; size?: Size; className?: string; children: React.ReactNode } & Omit<
+}: { href: string; variant?: Variant; size?: Size; className?: string; children: React.ReactNode; native?: boolean } & Omit<
   React.AnchorHTMLAttributes<HTMLAnchorElement>,
   "href"
 >) {
+  // Route handlers (such as /demo) need a full navigation, not client-side routing.
+  if (native) {
+    return (
+      <a href={href} className={buttonClass(variant, size, className)} {...rest}>
+        {children}
+      </a>
+    );
+  }
   return (
     <Link href={href} className={buttonClass(variant, size, className)} {...rest}>
       {children}

@@ -1,13 +1,12 @@
-import { Award, BookOpen, Briefcase, HeartHandshake, Medal, Users } from "lucide-react";
 import { Eyebrow, Reveal } from "./reveal";
 
 const STRANDS = [
-  { icon: BookOpen, title: "Academics", body: "Every course, grade, credit and level across all four years, plus summer and dual enrollment." },
-  { icon: Users, title: "Leadership", body: "Captaincies, officer roles, and the times you organized an event or mentored someone." },
-  { icon: HeartHandshake, title: "Volunteering", body: "Service hours logged once, with the organizations and responsibilities behind them." },
-  { icon: Briefcase, title: "Employment", body: "Part-time jobs, internships and family-business work described in a professional voice." },
-  { icon: Award, title: "Awards", body: "Honors, competition results and certifications, each with the date and the issuer." },
-  { icon: Medal, title: "Activities", body: "Clubs, athletics, arts, and independent projects that show what you care about." },
+  { title: "Academics", body: "Every course, grade, credit and level across all four years, plus summer and dual enrollment." },
+  { title: "Leadership", body: "Captaincies, officer roles, and the times you organized an event or mentored someone." },
+  { title: "Volunteering", body: "Service hours logged once, with the organizations and responsibilities behind them." },
+  { title: "Employment", body: "Part-time jobs, internships and family-business work described in a professional voice." },
+  { title: "Awards", body: "Honors, competition results and certifications, each with the date and the issuer." },
+  { title: "Activities", body: "Clubs, athletics, arts, and independent projects that show what you care about." },
 ];
 
 export function ProductIntro() {
@@ -30,21 +29,13 @@ export function ProductIntro() {
           </Reveal>
         </div>
 
-        <ol className="relative">
-          <span aria-hidden className="absolute left-[19px] top-3 bottom-3 w-px bg-gradient-to-b from-electric/0 via-electric/50 to-electric/0" />
+        <ol className="border-t border-line">
           {STRANDS.map((s, i) => (
-            <Reveal key={s.title} delay={i * 0.04}>
-              <li className="relative grid grid-cols-[40px_1fr] gap-5 border-b border-line py-7 last:border-0">
-                <span className="relative z-10 flex size-10 items-center justify-center rounded-full border border-line bg-white text-brand shadow-[0_1px_2px_rgb(15_23_42/0.06)]">
-                  <s.icon className="size-[18px]" strokeWidth={1.75} />
-                </span>
-                <div>
-                  <div className="flex items-baseline gap-3">
-                    <span className="font-mono text-[11px] text-slate">0{i + 1}</span>
-                    <h3 className="text-xl tracking-tight text-navy">{s.title}</h3>
-                  </div>
-                  <p className="mt-1.5 max-w-md text-[15px] leading-relaxed text-ink/60">{s.body}</p>
-                </div>
+            <Reveal key={s.title} delay={i * 0.04} y={12}>
+              <li className="grid grid-cols-[3rem_1fr] gap-x-4 border-b border-line py-6 sm:grid-cols-[3rem_10rem_1fr]">
+                <span className="pt-1 font-mono text-[11px] tabular-nums text-slate">{String(i + 1).padStart(2, "0")}</span>
+                <h3 className="font-display text-[26px] leading-none tracking-[-0.01em] text-navy">{s.title}</h3>
+                <p className="col-start-2 mt-2 max-w-md text-[15px] leading-relaxed text-ink/60 sm:col-start-3 sm:mt-0">{s.body}</p>
               </li>
             </Reveal>
           ))}

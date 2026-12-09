@@ -211,7 +211,8 @@ export function TranscriptDocument({ transcript, generatedOn }: { transcript: Tr
       ) : null}
 
       {v.requirements && progress.items.length > 0 ? (
-        <div className="avoid">
+        // Long requirement tables may split across pages (rows never do; the header repeats).
+        <div>
           <h2 className="sh">Graduation requirements</h2>
           <table className="tnum">
             <thead>

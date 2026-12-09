@@ -15,10 +15,10 @@ import { ProgressRing } from "./widgets";
 
 type Tab = "transcript" | "resume" | "assistant" | "dashboard";
 const TABS: { id: Tab; label: string; icon: typeof FileText }[] = [
-  { id: "transcript", label: "Transcript Builder", icon: ScrollText },
-  { id: "resume", label: "Résumé Builder", icon: FileText },
-  { id: "assistant", label: "AI Assistant", icon: Sparkles },
-  { id: "dashboard", label: "Academic Dashboard", icon: BarChart3 },
+  { id: "transcript", label: "Transcript", icon: ScrollText },
+  { id: "resume", label: "Résumé", icon: FileText },
+  { id: "assistant", label: "Assistant", icon: Sparkles },
+  { id: "dashboard", label: "Dashboard", icon: BarChart3 },
 ];
 
 export function ProductDemo() {
@@ -34,7 +34,10 @@ export function ProductDemo() {
           </h2>
           <p className="mt-4 text-[16.5px] text-ink/60">
             Change a grade, rewrite a line, switch a template. This demonstration runs the same engine as the app, with a fictional
-            student and nothing saved.
+            student and nothing saved.{" "}
+            <a href="/demo" className="text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
+              Or open the full sample workspace.
+            </a>
           </p>
         </Reveal>
 
@@ -48,14 +51,14 @@ export function ProductDemo() {
               aria-controls={`demo-panel-${t.id}`}
               onClick={() => setTab(t.id)}
               className={cn(
-                "relative inline-flex h-9 shrink-0 items-center gap-2 rounded-lg px-3.5 text-[13px] font-medium transition-colors",
+                "relative inline-flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-[13px] sm:px-3.5 font-medium transition-colors",
                 tab === t.id ? "text-white" : "text-ink/65 hover:text-ink",
               )}
             >
               {tab === t.id ? (
                 <motion.span layoutId="demo-pill" className="absolute inset-0 rounded-lg bg-navy" transition={{ type: "spring", bounce: 0.15, duration: 0.45 }} />
               ) : null}
-              <t.icon className="relative size-4" />
+              <t.icon className="relative hidden size-4 sm:block" />
               <span className="relative">{t.label}</span>
             </button>
           ))}
@@ -104,7 +107,7 @@ function TranscriptDemo() {
           </div>
         </div>
         <div className="mt-4 overflow-x-auto rounded-lg border border-line">
-          <table className="w-full min-w-[440px] text-[13px]">
+          <table className="w-full min-w-[360px] text-[13px]">
             <thead className="bg-mist text-left text-[11px] uppercase tracking-wider text-slate">
               <tr>
                 <th className="px-3 py-2 font-medium">Course</th>

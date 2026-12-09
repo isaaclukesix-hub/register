@@ -60,7 +60,7 @@ export function MarketingNav() {
             Sign In
           </Link>
           <ButtonLink href="/sign-up" variant="dark" size="sm" className="rounded-lg">
-            Get Started
+            Start free
           </ButtonLink>
         </div>
         <button
@@ -103,7 +103,7 @@ export function MarketingNav() {
               ))}
             </motion.ul>
             <ButtonLink href="/sign-up" size="lg" className="mt-8 w-full" onClick={() => setOpen(false)}>
-              Get Started Free
+              Start free
             </ButtonLink>
           </motion.div>
         ) : null}

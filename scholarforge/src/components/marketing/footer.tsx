@@ -42,8 +42,8 @@ const COLUMNS = [
 export function MarketingFooter() {
   return (
     <footer className="border-t border-line bg-white">
-      <div className="mx-auto grid max-w-[1120px] gap-12 px-6 py-16 md:grid-cols-[1.3fr_repeat(4,1fr)]">
-        <div className="max-w-xs">
+      <div className="mx-auto grid max-w-[1120px] grid-cols-2 gap-x-6 gap-y-10 px-6 py-16 md:grid-cols-[1.3fr_repeat(4,1fr)] md:gap-12">
+        <div className="col-span-2 max-w-xs md:col-span-1">
           <Wordmark />
           <p className="mt-4 text-sm leading-relaxed text-slate">
             Your achievements. Your future. Transcripts and résumés for homeschool, private, public and co-op students.

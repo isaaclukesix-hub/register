@@ -1,5 +1,5 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Copy, Download, Eye, History, Loader2, MoreHorizontal, PenLine, Printer, Redo2, RotateCcw, Save, Trash2, Undo2 } from "lucide-react";
@@ -171,9 +171,46 @@ export function DocumentActions({
   );
 }
 
-/** Split view on large screens; an Edit / Preview switch on small ones. */
+const SPLIT_KEY = "sf.editor.split";
+const SPLIT_DEFAULT = 0.56;
+const clampSplit = (v: number) => Math.min(0.72, Math.max(0.36, v));
+
+/**
+ * Split view on large screens, with a draggable (and keyboard-adjustable) divider
+ * whose position is remembered; an Edit / Preview switch on small screens.
+ */
 export function EditorLayout({ editor, preview, previewMeta }: { editor: ReactNode; preview: ReactNode; previewMeta?: ReactNode }) {
   const [mode, setMode] = useState<"edit" | "preview">("edit");
+  const [split, setSplit] = useState(SPLIT_DEFAULT);
+  const [dragging, setDragging] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const saved = Number(window.localStorage.getItem(SPLIT_KEY));
+    if (saved) setSplit(clampSplit(saved));
+  }, []);
+  const commit = (v: number) => {
+    const c = clampSplit(v);
+    setSplit(c);
+    window.localStorage.setItem(SPLIT_KEY, c.toFixed(3));
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const rect = box.current?.getBoundingClientRect();
+    if (!rect) return;
+    setDragging(true);
+    const move = (ev: PointerEvent) => setSplit(clampSplit((ev.clientX - rect.left) / rect.width));
+    const up = (ev: PointerEvent) => {
+      commit((ev.clientX - rect.left) / rect.width);
+      setDragging(false);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-center border-b border-line bg-white px-3 py-2 xl:hidden">
@@ -187,9 +224,48 @@ export function EditorLayout({ editor, preview, previewMeta }: { editor: ReactNo
           ]}
         />
       </div>
-      <div className="grid min-h-0 flex-1 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-        <div className={cn("scroll-thin min-h-0 overflow-y-auto border-line bg-white xl:block xl:border-r", mode === "edit" ? "block" : "hidden")}>{editor}</div>
-        <div className={cn("scroll-thin min-h-0 overflow-y-auto bg-[linear-gradient(180deg,#eef3fa,#e9eff8)] xl:block", mode === "preview" ? "block" : "hidden")}>
+      <div ref={box} className={cn("relative flex min-h-0 flex-1", dragging && "cursor-col-resize select-none")} style={{ "--split": `${split * 100}%` } as React.CSSProperties}>
+        <div
+          className={cn(
+            "scroll-thin min-h-0 w-full overflow-y-auto bg-white xl:block xl:w-[var(--split)] xl:flex-none",
+            mode === "edit" ? "block" : "hidden",
+          )}
+        >
+          {editor}
+        </div>
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize editor and preview"
+          aria-valuemin={36}
+          aria-valuemax={72}
+          aria-valuenow={Math.round(split * 100)}
+          tabIndex={0}
+          onPointerDown={onPointerDown}
+          onDoubleClick={() => commit(SPLIT_DEFAULT)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft") commit(split - 0.02);
+            else if (e.key === "ArrowRight") commit(split + 0.02);
+            else return;
+            e.preventDefault();
+          }}
+          className="group relative z-10 hidden w-px shrink-0 cursor-col-resize bg-line outline-none xl:block"
+        >
+          <span className="absolute inset-y-0 -left-[3px] -right-[3px]" />
+          <span
+            className={cn(
+              "absolute inset-y-0 -left-px w-[3px] bg-brand/60 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100",
+              dragging && "opacity-100",
+            )}
+          />
+        </div>
+        <div
+          className={cn(
+            "scroll-thin min-h-0 w-full overflow-y-auto bg-[#eef2f7] xl:block xl:min-w-0 xl:flex-1",
+            mode === "preview" ? "block" : "hidden",
+            dragging && "pointer-events-none",
+          )}
+        >
           <div className="mx-auto max-w-[720px] px-4 py-6 sm:px-8">
             {previewMeta ? <div className="mb-3 flex items-center justify-between text-xs text-slate">{previewMeta}</div> : null}
             <AnimatePresence mode="wait">

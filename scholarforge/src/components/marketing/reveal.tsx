@@ -18,5 +18,10 @@ export function Reveal({ children, delay = 0, className, y = 18 }: { children: R
 }
 
 export function Eyebrow({ children }: { children: ReactNode }) {
-  return <p className="text-[12.5px] font-medium uppercase tracking-[0.16em] text-brand">{children}</p>;
+  return (
+    <p className="inline-flex items-center gap-2.5 text-[13px] font-medium text-ink/55">
+      <span aria-hidden className="h-px w-6 bg-brand" />
+      {children}
+    </p>
+  );
 }
