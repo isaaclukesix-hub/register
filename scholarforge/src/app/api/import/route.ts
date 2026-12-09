@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { extractTextItems } from "unpdf";
 import { parseTranscriptText } from "@/lib/import/parse";
 import { itemsToText, type PdfTextItem } from "@/lib/import/pdf-layout";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { getServerUser } from "@/lib/supabase/server";
+import { clientIp, limit, tooMany } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -9,6 +12,18 @@ export const maxDuration = 30;
 const MAX_BYTES = 5 * 1024 * 1024;
 
 export async function POST(request: Request) {
+  let who = `ip:${clientIp(request)}`;
+  if (isSupabaseConfigured) {
+    const user = await getServerUser();
+    if (!user) return NextResponse.json({ error: "Sign in to import files." }, { status: 401 });
+    who = `user:${user.id}`;
+  }
+  const rl = limit(`import:${who}`, 10, 60_000);
+  if (!rl.ok) return tooMany(rl.retryAfter);
+  if (Number(request.headers.get("content-length") || 0) > MAX_BYTES + 64_000) {
+    return NextResponse.json({ error: "The file is larger than 5 MB." }, { status: 413 });
+  }
+
   let form: FormData;
   try {
     form = await request.formData();

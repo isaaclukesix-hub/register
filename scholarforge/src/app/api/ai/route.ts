@@ -1,12 +1,14 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { NextResponse } from "next/server";
 import { aiRequestSchema, discoverResultSchema, reviewResultSchema, textResultSchema, type AiRequest } from "@/lib/ai/schema";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getServerUser } from "@/lib/supabase/server";
+import { clientIp, limit, tooMany } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
 
@@ -38,17 +40,6 @@ function setupError() {
   );
 }
 
-// Simple per-instance rate limit. Use a shared store (e.g. Redis) for multi-instance deployments.
-const hits = new Map<string, number[]>();
-function rateLimited(key: string) {
-  const now = Date.now();
-  const recent = (hits.get(key) ?? []).filter((t) => now - t < 60_000);
-  recent.push(now);
-  hits.set(key, recent);
-  if (hits.size > 5000) hits.clear();
-  return recent.length > 20;
-}
-
 export async function GET() {
   return NextResponse.json({ configured: Boolean(process.env.ANTHROPIC_API_KEY), model: MODEL });
 }
@@ -57,13 +48,16 @@ export async function POST(req: Request) {
   if (!process.env.ANTHROPIC_API_KEY) return setupError();
 
   // In cloud mode, require a signed-in user so the endpoint isn't an open proxy.
-  let who = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "anon";
+  let who = `ip:${clientIp(req)}`;
   if (isSupabaseConfigured) {
     const user = await getServerUser();
     if (!user) return NextResponse.json({ error: "unauthorized", message: "Sign in to use the assistant." }, { status: 401 });
-    who = user.id;
+    who = `user:${user.id}`;
   }
-  if (rateLimited(who)) return NextResponse.json({ error: "rate_limited", message: "Too many requests. Try again in a minute." }, { status: 429 });
+  const minute = limit(`ai:m:${who}`, 12, 60_000);
+  if (!minute.ok) return tooMany(minute.retryAfter);
+  const day = limit(`ai:d:${who}`, 200, 86_400_000);
+  if (!day.ok) return tooMany(day.retryAfter, "You've reached today's assistant limit. Try again tomorrow.");
 
   let body: AiRequest;
   try {
@@ -79,7 +73,7 @@ export async function POST(req: Request) {
         client,
         `Review the structure of this ${body.purpose} résumé outline. Suggest missing sections the student might add if they have relevant experience (phrase these as questions, never assume they do), better section order for the purpose, and clarity or consistency issues. Up to 6 items, most useful first.\n\n<outline>\n${body.outline}\n</outline>`,
         reviewResultSchema,
-        2000,
+        MAX_TOKENS,
       );
       return NextResponse.json(result);
     }
@@ -89,12 +83,12 @@ export async function POST(req: Request) {
         client,
         `Write 6 friendly, specific questions that help a high school student remember experiences they may have left off their résumé${body.focus ? `, focused on ${body.focus}` : ""}. Ask about things students commonly forget (informal jobs, family responsibilities, self-directed projects, roles within clubs, summer programs). Do not assume they did any of them.${known}`,
         discoverResultSchema,
-        1500,
+        MAX_TOKENS,
       );
       return NextResponse.json(result);
     }
     const ctx = body.context ? `\nIt appears in: ${body.context}.` : "";
-    const result = await run(client, `${TEXT_INSTRUCTIONS[body.action]}${ctx}\n\n<text>\n${body.text}\n</text>`, textResultSchema, 1500);
+    const result = await run(client, `${TEXT_INSTRUCTIONS[body.action]}${ctx}\n\n<text>\n${body.text}\n</text>`, textResultSchema, MAX_TOKENS);
     return NextResponse.json(result);
   } catch (err) {
     return errorResponse(err);
@@ -102,26 +96,40 @@ export async function POST(req: Request) {
 }
 
 class RefusedError extends Error {}
+class TruncatedError extends Error {}
 
-async function run<T>(client: Anthropic, prompt: string, schema: Parameters<typeof betaZodOutputFormat>[0], maxTokens: number): Promise<T> {
-  const response = await client.beta.messages.parse({
+// The model reasons before answering and that reasoning counts toward max_tokens,
+// so leave generous headroom; the structured answers themselves are short.
+const MAX_TOKENS = 8000;
+
+/**
+ * One structured call. There is deliberately no retry or fallback model: if the
+ * model declines (stop_reason "refusal"), the user sees that it declined.
+ */
+async function run<T>(client: Anthropic, prompt: string, schema: Parameters<typeof zodOutputFormat>[0], maxTokens: number): Promise<T> {
+  const response = await client.messages.parse({
     model: MODEL,
     max_tokens: maxTokens,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
     system: SYSTEM,
-    output_config: { effort: "low", format: betaZodOutputFormat(schema) },
+    output_config: { effort: "low", format: zodOutputFormat(schema) },
     messages: [{ role: "user", content: prompt }],
   });
   if (response.stop_reason === "refusal") throw new RefusedError();
+  if (response.stop_reason === "max_tokens") throw new TruncatedError();
   if (!response.parsed_output) throw new Error("The response could not be parsed.");
   return response.parsed_output as T;
 }
 
 function errorResponse(err: unknown) {
   if (err instanceof RefusedError) return NextResponse.json({ error: "refused", message: "The assistant couldn't help with this text. Try rephrasing it." }, { status: 422 });
+  if (err instanceof TruncatedError) return NextResponse.json({ error: "truncated", message: "The text was too long to process in one go. Try a shorter selection." }, { status: 502 });
   if (err instanceof Anthropic.AuthenticationError) return NextResponse.json({ error: "not_configured", message: "The server's ANTHROPIC_API_KEY was rejected. Check the key." }, { status: 503 });
   if (err instanceof Anthropic.RateLimitError) return NextResponse.json({ error: "rate_limited", message: "The AI service is busy. Try again shortly." }, { status: 429 });
+  if (err instanceof Anthropic.BadRequestError) {
+    // Usually an unsupported model id in ANTHROPIC_MODEL.
+    console.error("AI request rejected", err.status, err.message);
+    return NextResponse.json({ error: "upstream", message: "The AI service rejected the request. Check ANTHROPIC_MODEL." }, { status: 502 });
+  }
   if (err instanceof Anthropic.APIError) {
     console.error("AI request failed", err.status, err.message);
     return NextResponse.json({ error: "upstream", message: "The AI service returned an error. Try again." }, { status: 502 });

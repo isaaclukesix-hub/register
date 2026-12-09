@@ -9,14 +9,28 @@ import { DOCUMENT_CSS, DOCUMENT_FONT_FILES, fontFaceCss } from "@/lib/documents/
 import { documentFilename } from "@/lib/pdf/filename";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getServerUser } from "@/lib/supabase/server";
+import { clientIp, limit, tooMany } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
+const MAX_BODY = 3_000_000;
+const HEX = /^#[0-9a-fA-F]{3,8}$/;
+const LOGO = /^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/;
+
+// The document itself is rendered by React (which escapes text); these checks
+// cover the few values that reach CSS or a URL attribute unescaped.
+const appearanceSchema = z.looseObject({
+  accent: z.string().regex(HEX).optional().or(z.literal("")),
+  margin: z.number().min(0).max(3),
+});
 const bodySchema = z.object({
   type: z.enum(["transcript", "resume"]),
-  doc: z.record(z.string(), z.unknown()),
+  doc: z.looseObject({
+    appearance: appearanceSchema,
+    logoDataUrl: z.string().max(600_000).regex(LOGO).optional().nullable(),
+  }),
   generatedOn: z.string().max(40).optional(),
 });
 
@@ -99,15 +113,25 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  if (isSupabaseConfigured && !(await getServerUser())) {
-    return NextResponse.json({ error: "Sign in to export PDFs." }, { status: 401 });
+  let who = `ip:${clientIp(req)}`;
+  if (isSupabaseConfigured) {
+    const user = await getServerUser();
+    // Visitors exploring the sample workspace may export too, under a tighter limit.
+    const demo = req.headers.get("cookie")?.includes("sf_demo=1");
+    if (!user && !demo) return NextResponse.json({ error: "Sign in to export PDFs." }, { status: 401 });
+    if (user) who = `user:${user.id}`;
   }
+  const rl = limit(`pdf:${who}`, who.startsWith("user:") ? 20 : 8, 60_000);
+  if (!rl.ok) return tooMany(rl.retryAfter, "Too many exports in a short time. Try again in a minute.");
+
   const len = Number(req.headers.get("content-length") || 0);
-  if (len > 3_000_000) return NextResponse.json({ error: "Document is too large to export." }, { status: 413 });
+  if (len > MAX_BODY) return NextResponse.json({ error: "Document is too large to export." }, { status: 413 });
 
   let body: z.infer<typeof bodySchema>;
   try {
-    body = bodySchema.parse(await req.json());
+    const raw = await req.text();
+    if (raw.length > MAX_BODY) return NextResponse.json({ error: "Document is too large to export." }, { status: 413 });
+    body = bodySchema.parse(JSON.parse(raw));
   } catch {
     return NextResponse.json({ error: "Invalid export request." }, { status: 400 });
   }
@@ -155,6 +179,13 @@ export async function POST(req: Request) {
   const page = await browser.newPage();
   try {
     await page.setJavaScriptEnabled(false);
+    // The page must never reach the network: everything it needs is inlined.
+    await page.setRequestInterception(true);
+    page.on("request", (r) => {
+      const url = r.url();
+      if (url.startsWith("data:") || url === "about:blank") void r.continue();
+      else void r.abort();
+    });
     await page.setContent(html, { waitUntil: "load", timeout: 20_000 });
     await page.evaluateHandle("document.fonts.ready").catch(() => undefined);
     const pdf = await page.pdf({ format: "letter", printBackground: true, preferCSSPageSize: true, tagged: true, timeout: 30_000 });

@@ -1,0 +1,90 @@
+-- RLS and integrity tests. Run against a database with supabase_shim.sql and
+-- both migrations applied (see supabase/tests/run.sh). Fails on the first error.
+\set ON_ERROR_STOP on
+\set a '''aaaaaaaa-0000-0000-0000-000000000001'''
+\set b '''bbbbbbbb-0000-0000-0000-000000000002'''
+
+insert into auth.users (id, email, raw_user_meta_data) values
+  (:a, 'a@example.test', '{"full_name":"Student A"}'), (:b, 'b@example.test', '{}');
+
+create or replace function pg_temp.expect_error(stmt text, label text) returns void language plpgsql as $$
+begin
+  begin
+    execute stmt;
+  exception when others then
+    raise notice 'PASS %: rejected (%)', label, sqlerrm;
+    return;
+  end;
+  raise exception 'FAIL %: statement was allowed', label;
+end $$;
+create or replace function pg_temp.expect(cond boolean, label text) returns void language plpgsql as $$
+begin
+  if not cond then raise exception 'FAIL %', label; end if;
+  raise notice 'PASS %', label;
+end $$;
+
+-- Profile created automatically by the auth trigger.
+select pg_temp.expect((select full_name from public.profiles where id = :a) = 'Student A', 'profile auto-created');
+
+-- ---------- act as A ----------
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+insert into public.schools (id, user_id, name) values ('a0000000-0000-0000-0000-00000000005c', :a, 'A School');
+insert into public.transcripts (id, user_id, school_id, grading_policy, appearance, visibility)
+  values ('a0000000-0000-0000-0000-0000000000a1', :a, 'a0000000-0000-0000-0000-00000000005c', '{}', '{}', '{}');
+insert into public.academic_terms (id, user_id, transcript_id, kind, label)
+  values ('a0000000-0000-0000-0000-0000000000f1', :a, 'a0000000-0000-0000-0000-0000000000a1', 'grade_9', 'Ninth grade');
+insert into public.transcript_courses (user_id, transcript_id, term_id, name, grade)
+  values (:a, 'a0000000-0000-0000-0000-0000000000a1', 'a0000000-0000-0000-0000-0000000000f1', 'Biology', 'A');
+select pg_temp.expect((select count(*) from public.transcripts) = 1, 'owner can read own transcript');
+select pg_temp.expect_error($$insert into public.transcripts (user_id, grading_policy, appearance, visibility)
+  values ('bbbbbbbb-0000-0000-0000-000000000002', '{}', '{}', '{}')$$, 'cannot create rows for another user');
+
+-- ---------- act as B ----------
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-0000-0000-000000000002', false);
+select pg_temp.expect((select count(*) from public.transcripts) = 0, 'other user cannot read transcripts');
+select pg_temp.expect((select count(*) from public.transcript_courses) = 0, 'other user cannot read courses');
+select pg_temp.expect((select count(*) from public.schools) = 0, 'other user cannot read schools');
+select pg_temp.expect((select count(*) from public.profiles) = 1, 'other user sees only own profile');
+with u as (update public.transcripts set title = 'hacked' returning 1) select pg_temp.expect((select count(*) from u) = 0, 'other user cannot update');
+with d as (delete from public.transcript_courses returning 1) select pg_temp.expect((select count(*) from d) = 0, 'other user cannot delete');
+select pg_temp.expect_error($$insert into public.academic_terms (user_id, transcript_id, kind, label)
+  values ('bbbbbbbb-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-0000000000a1', 'grade_9', 'x')$$, 'cannot attach a term to another user''s transcript');
+insert into public.transcripts (id, user_id, grading_policy, appearance, visibility)
+  values ('b0000000-0000-0000-0000-0000000000b1', :b, '{}', '{}', '{}');
+select pg_temp.expect_error($$update public.transcripts set school_id = 'a0000000-0000-0000-0000-00000000005c'
+  where id = 'b0000000-0000-0000-0000-0000000000b1'$$, 'cannot link another user''s school');
+select pg_temp.expect_error($$insert into public.transcript_courses (user_id, transcript_id, term_id, name)
+  values ('bbbbbbbb-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-0000000000b1', 'a0000000-0000-0000-0000-0000000000f1', 'x')$$, 'cannot use another user''s term');
+select pg_temp.expect_error($$update public.transcripts set logo_data_url = 'https://example.com/x.png'
+  where id = 'b0000000-0000-0000-0000-0000000000b1'$$, 'logo must be an inline image');
+select pg_temp.expect_error($$update public.transcripts set logo_data_url = 'data:image/png;base64,' || repeat('A', 500000)
+  where id = 'b0000000-0000-0000-0000-0000000000b1'$$, 'logo size limit');
+
+-- Version history is capped at 30 per document.
+insert into public.document_versions (user_id, document_id, document_type, label, snapshot, created_at)
+  select :b, 'b0000000-0000-0000-0000-0000000000b1', 'transcript', 'v' || g, '{}', now() + g * interval '1 second'
+  from generate_series(1, 35) g;
+select pg_temp.expect((select count(*) from public.document_versions) = 30, 'versions pruned to 30');
+
+-- ---------- anonymous ----------
+reset role;
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+select pg_temp.expect((select count(*) from public.transcripts) = 0, 'anon cannot read transcripts');
+select pg_temp.expect((select count(*) from public.profiles) = 0, 'anon cannot read profiles');
+select pg_temp.expect((select count(*) from public.templates) = 6, 'anon can read templates');
+select pg_temp.expect_error($$select public.delete_own_account()$$, 'anon cannot call delete_own_account');
+
+-- ---------- account deletion ----------
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+select public.delete_own_account();
+reset role;
+select pg_temp.expect((select count(*) from auth.users where id = :a) = 0, 'account deleted');
+select pg_temp.expect((select count(*) from public.transcripts where user_id = :a) = 0
+  and (select count(*) from public.transcript_courses where user_id = :a) = 0
+  and (select count(*) from public.schools where user_id = :a) = 0, 'deletion cascades to all records');
+select pg_temp.expect((select count(*) from public.transcripts where user_id = :b) = 1, 'other users unaffected');
+\echo ALL RLS TESTS PASSED
