@@ -174,7 +174,7 @@ export default function SettingsPage() {
                   <HardDrive className="size-4 text-brand" /> Local workspace
                 </p>
                 <p className="text-xs text-slate">
-                  Everything is saved in this browser only. Clearing site data removes it, and it won&apos;t appear on other devices. Export regularly to keep a backup. Accounts and cloud sync become available when the site owner connects Supabase.
+                  Everything is saved in this browser only. Clearing site data removes it, and it won&apos;t appear on other devices. Export regularly to keep a backup.
                 </p>
               </div>
             )}

@@ -6,7 +6,7 @@ import { relativeTime } from "@/lib/utils";
 
 export function SaveIndicator() {
   const { saveState, saveError, lastSavedAt, retry, mode } = useWorkspace();
-  const where = mode === "cloud" ? "your account" : "this browser";
+  const where = mode === "cloud" ? "your account" : mode === "demo" ? "this tab only" : "this browser";
   if (saveState === "error") {
     return (
       <button
@@ -31,7 +31,7 @@ export function SaveIndicator() {
         ) : (
           <Check className="size-3.5 text-emerald-600" />
         )}
-        {label}
+        <span className="sr-only sm:not-sr-only">{label}</span>
       </span>
     </Tooltip>
   );

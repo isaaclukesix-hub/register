@@ -2,18 +2,16 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { motion } from "motion/react";
 import { ArrowRight, Circle, CircleCheck, FilePlus2, FileText, Plus, ScrollText, Sparkles, Trash2, Upload } from "lucide-react";
 import { useWorkspace } from "@/lib/data/workspace-context";
 import { computeGpa, computeGraduationProgress, computeTermGpas, formatCredits, formatGpa } from "@/lib/gpa/engine";
 import { PageContainer, Panel, SectionTitle, StatTile } from "@/components/app/page";
 import { TopbarSlot } from "@/components/app/shell";
+import { GettingStarted, Onboarding } from "@/components/app/onboarding";
 import { GpaChart } from "@/components/app/gpa-chart";
 import { ProgressRing } from "@/components/marketing/widgets";
-import { Button, ButtonLink, IconButton } from "@/components/ui/button";
-import { Field, Input, Select } from "@/components/ui/form";
-import { SCHOOL_TYPES, type SchoolType } from "@/types";
-import { sampleWorkspace } from "@/lib/data/sample";
+import { Button, IconButton } from "@/components/ui/button";
+import { Input } from "@/components/ui/form";
 import { firstName, relativeTime, uid } from "@/lib/utils";
 
 function greeting() {
@@ -31,73 +29,6 @@ export default function OverviewPage() {
       </TopbarSlot>
       {empty ? <Onboarding /> : <Dashboard />}
     </>
-  );
-}
-
-function Onboarding() {
-  const { updateProfile, importWorkspace, createTranscript } = useWorkspace();
-  const router = useRouter();
-  const [name, setName] = useState("");
-  const [year, setYear] = useState("");
-  const [school, setSchool] = useState("");
-  const [type, setType] = useState<SchoolType>("homeschool");
-  const [error, setError] = useState("");
-
-  const start = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) return setError("Enter the student's name to continue.");
-    if (year && !/^\d{4}$/.test(year)) return setError("Graduation year should be four digits, for example 2027.");
-    updateProfile({ fullName: name.trim(), graduationYear: year, schoolName: school.trim(), schoolType: type });
-    const t = createTranscript({ studentName: name.trim(), graduationYear: year, schoolName: school.trim() });
-    router.push(`/app/transcripts/${t.id}`);
-  };
-
-  return (
-    <PageContainer className="max-w-3xl">
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-        <p className="text-[13px] font-medium text-brand">Welcome to ScholarForge</p>
-        <h1 className="mt-2 font-display text-[44px] leading-[1.02] tracking-[-0.02em] text-navy">Let&apos;s start with the basics.</h1>
-        <p className="mt-3 max-w-lg text-[14.5px] text-slate">
-          These details fill in your first transcript. Only the name is required, and you can change everything later.
-        </p>
-        <form onSubmit={start} className="mt-8 grid gap-4 rounded-xl border border-line bg-white p-6 sm:grid-cols-2" noValidate>
-          <Field label="Student's full name" className="sm:col-span-2" error={error || undefined}>
-            {(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="e.g. Jordan Lee" data-autofocus />}
-          </Field>
-          <Field label="Graduation year" optional>
-            {(id) => <Input id={id} value={year} onChange={(e) => setYear(e.target.value)} inputMode="numeric" placeholder="2027" maxLength={4} />}
-          </Field>
-          <Field label="School type">
-            {(id) => (
-              <Select id={id} value={type} onChange={(e) => setType(e.target.value as SchoolType)}>
-                {SCHOOL_TYPES.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field label="School name" optional className="sm:col-span-2" hint="Homeschool families often use a family school name.">
-            {(id) => <Input id={id} value={school} onChange={(e) => setSchool(e.target.value)} placeholder="e.g. Lee Family Academy" />}
-          </Field>
-          <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2">
-            <Button
-              variant="ghost"
-              onClick={() => {
-                importWorkspace(sampleWorkspace());
-              }}
-            >
-              Explore with sample data instead
-            </Button>
-            <Button type="submit" variant="dark">
-              Create my first transcript <ArrowRight />
-            </Button>
-          </div>
-        </form>
-        <p className="mt-4 text-xs text-slate">Sample data uses a fictional student and can be deleted at any time.</p>
-      </motion.div>
-    </PageContainer>
   );
 }
 
@@ -125,7 +56,7 @@ function Dashboard() {
 
   return (
     <PageContainer>
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-[22px] font-semibold tracking-[-0.015em] text-navy">
             {greeting()}
@@ -141,7 +72,7 @@ function Dashboard() {
             )}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Button
             variant="secondary"
             size="sm"
@@ -164,6 +95,8 @@ function Dashboard() {
           </Button>
         </div>
       </div>
+
+      <GettingStarted />
 
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line lg:grid-cols-4">
         <StatTile label="Weighted GPA" value={formatGpa(gpa?.weighted, precision)} hint={primary?.policy.scaleName} />
@@ -305,14 +238,6 @@ function Dashboard() {
           </section>
         </div>
       </div>
-      {ws.transcripts.length === 0 ? (
-        <div className="mt-10 rounded-xl border border-dashed border-slate-300 p-6 text-center">
-          <p className="text-[14px] font-medium text-ink">Your first transcript is one click away.</p>
-          <ButtonLink href="/app/transcripts" variant="secondary" size="sm" className="mt-3">
-            Go to transcripts
-          </ButtonLink>
-        </div>
-      ) : null}
     </PageContainer>
   );
 }

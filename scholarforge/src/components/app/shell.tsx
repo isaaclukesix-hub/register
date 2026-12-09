@@ -27,6 +27,7 @@ import { getBrowserSupabase } from "@/lib/supabase/client";
 import { cn, firstName } from "@/lib/utils";
 import { APP_NAV } from "./nav-items";
 import { SaveIndicator } from "./save-indicator";
+import { endDemoSession } from "@/lib/data/store";
 
 /* ------------------------------------------------------------------ */
 /* Shell context: lets pages open the palette or the shortcut sheet    */
@@ -196,7 +197,7 @@ function ShellInner({ children }: { children: ReactNode }) {
           <p className="flex items-center gap-1.5 font-medium text-ink">
             <HardDrive className="size-3.5" /> Local workspace
           </p>
-          <p className="mt-1 leading-relaxed">Saved in this browser only. Connect Supabase to sync to an account.</p>
+          <p className="mt-1 leading-relaxed">Saved privately in this browser. Download a backup from Settings.</p>
         </div>
       ) : null}
       <div className={cn("flex items-center gap-1 border-t border-line p-2", collapsed && !isMobile && "flex-col")}>
@@ -222,7 +223,9 @@ function ShellInner({ children }: { children: ReactNode }) {
             "separator",
             mode === "cloud"
               ? { label: "Sign out", icon: <LogOut />, onSelect: signOut }
-              : { label: "Back to website", icon: <LogOut />, onSelect: () => router.push("/") },
+              : mode === "demo"
+                ? { label: "Leave sample workspace", icon: <LogOut />, onSelect: () => leaveDemo("/") }
+                : { label: "Back to website", icon: <LogOut />, onSelect: () => router.push("/") },
           ]}
         />
         {!isMobile ? (
@@ -264,6 +267,7 @@ function ShellInner({ children }: { children: ReactNode }) {
         </AnimatePresence>
 
         <div className="flex min-w-0 flex-1 flex-col">
+          {mode === "demo" ? <DemoBar /> : null}
           <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-white/80 px-3 backdrop-blur sm:px-4">
             <IconButton label="Open navigation" className="lg:hidden" onClick={() => setMobileOpen(true)}>
               <MenuIcon />
@@ -304,6 +308,37 @@ function ShellInner({ children }: { children: ReactNode }) {
       />
       <ShortcutsDialog open={help} onClose={() => setHelp(false)} />
     </ShellCtx.Provider>
+  );
+}
+
+function leaveDemo(next: string) {
+  endDemoSession();
+  window.location.assign(`/demo/exit?next=${encodeURIComponent(next)}`);
+}
+
+/** Shown while a visitor explores the fictional sample workspace. */
+function DemoBar() {
+  const cloud = Boolean(getBrowserSupabase());
+  return (
+    <div role="region" aria-label="Sample workspace" className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 bg-navy px-4 py-1.5 text-[12.5px] text-white/75">
+      <p className="min-w-0 flex-1">
+        <span className="font-medium text-white">Sample workspace.</span>{" "}
+        <span className="sm:hidden">Fictional data, not saved.</span>
+        <span className="hidden sm:inline">Avery Morgan is fictional. Edit anything; changes stay in this tab and disappear when you leave.</span>
+      </p>
+      <div className="flex items-center gap-3">
+        <button type="button" onClick={() => leaveDemo("/")} className="text-white/70 transition-colors hover:text-white">
+          Leave
+        </button>
+        <button
+          type="button"
+          onClick={() => leaveDemo(cloud ? "/sign-up" : "/app")}
+          className="rounded-full bg-white px-3 py-1 font-medium text-navy transition-colors hover:bg-white/90"
+        >
+          {cloud ? "Create your account" : "Start your own"}
+        </button>
+      </div>
+    </div>
   );
 }
 

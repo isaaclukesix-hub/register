@@ -36,7 +36,7 @@ export type Change =
   | { kind: "activity"; id: string };
 
 export interface WorkspaceStore {
-  mode: "local" | "cloud";
+  mode: "local" | "cloud" | "demo";
   load(): Promise<Workspace>;
   persist(change: Change, ws: Workspace): Promise<void>;
   /** Synchronous save for page unload, where async work can't finish. Local mode only. */
@@ -96,6 +96,59 @@ export class LocalStore implements WorkspaceStore {
 
   async wipe(): Promise<void> {
     window.localStorage.removeItem(KEY);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Demo                                                                */
+/* ------------------------------------------------------------------ */
+
+const DEMO_KEY = "scholarforge.demo.v1";
+export const DEMO_COOKIE = "sf_demo";
+
+export function isDemoSession(): boolean {
+  return typeof document !== "undefined" && document.cookie.split("; ").some((c) => c === `${DEMO_COOKIE}=1`);
+}
+
+/** Clears the sample workspace and the demo cookie. */
+export function endDemoSession() {
+  try {
+    window.sessionStorage.removeItem(DEMO_KEY);
+  } catch {}
+  document.cookie = `${DEMO_COOKIE}=; Max-Age=0; path=/; SameSite=Lax`;
+}
+
+/**
+ * Sample workspace for visitors exploring before they sign up. Data is fictional,
+ * lives only in this tab's sessionStorage and never touches the user's real
+ * workspace or the server.
+ */
+export class DemoStore implements WorkspaceStore {
+  mode = "demo" as const;
+  constructor(private seed: () => Workspace) {}
+
+  async load(): Promise<Workspace> {
+    try {
+      const raw = window.sessionStorage.getItem(DEMO_KEY);
+      if (raw) return migrateWorkspace(JSON.parse(raw));
+    } catch {}
+    const ws = this.seed();
+    this.persistSync(ws);
+    return ws;
+  }
+
+  async persist(_change: Change, ws: Workspace): Promise<void> {
+    this.persistSync(ws);
+  }
+
+  persistSync(ws: Workspace): void {
+    try {
+      window.sessionStorage.setItem(DEMO_KEY, JSON.stringify(ws));
+    } catch {}
+  }
+
+  async wipe(): Promise<void> {
+    window.sessionStorage.removeItem(DEMO_KEY);
   }
 }
 

@@ -25,7 +25,9 @@ export async function middleware(request: NextRequest) {
   const { data } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
 
-  if (!data.user && path.startsWith("/app")) {
+  // Visitors may explore the fictional sample workspace (see /demo) without an account.
+  const demo = request.cookies.get("sf_demo")?.value === "1";
+  if (!data.user && path.startsWith("/app") && !demo) {
     const url = request.nextUrl.clone();
     url.pathname = "/sign-in";
     url.searchParams.set("next", path);

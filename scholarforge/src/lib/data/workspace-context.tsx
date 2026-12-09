@@ -2,7 +2,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { Achievement, DocumentVersion, Goal, Profile, Resume, Transcript, Workspace } from "@/types";
-import { LocalStore, SupabaseStore, type Change, type WorkspaceStore } from "./store";
+import { DemoStore, LocalStore, SupabaseStore, isDemoSession, type Change, type WorkspaceStore } from "./store";
+import { sampleWorkspace } from "./sample";
 import { emptyWorkspace, newResume, newTranscript } from "./factories";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 import { deepClone, nowIso, uid } from "@/lib/utils";
@@ -12,7 +13,7 @@ export type SaveState = "idle" | "pending" | "saving" | "saved" | "error";
 interface WorkspaceApi {
   ready: boolean;
   loadError: string | null;
-  mode: "local" | "cloud";
+  mode: "local" | "cloud" | "demo";
   email?: string;
   ws: Workspace;
   saveState: SaveState;
@@ -85,7 +86,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       try {
         const sb = getBrowserSupabase();
         let s: WorkspaceStore;
-        if (sb) {
+        if (isDemoSession()) {
+          s = new DemoStore(sampleWorkspace);
+        } else if (sb) {
           const { data } = await sb.auth.getUser();
           if (!data.user) {
             router.replace("/sign-in?next=/app");
@@ -124,7 +127,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setSaveState("saving");
     const run = (async () => {
       try {
-        if (store.mode === "local") {
+        if (store.mode !== "cloud") {
           await store.persist(batch[0], wsRef.current);
         } else {
           for (const c of batch) await store.persist(c, wsRef.current);
