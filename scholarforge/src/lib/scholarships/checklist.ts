@@ -76,3 +76,53 @@ export function nextTasks(apps: Application[], limit = 5) {
     .sort((x, y) => (x.item.dueDate ?? x.app.scholarship.deadline.date ?? "9999").localeCompare(y.item.dueDate ?? y.app.scholarship.deadline.date ?? "9999") || (x.item.source === "official" ? -1 : 1))
     .slice(0, limit);
 }
+
+/* ---------------- Readiness: what the student already has ---------------- */
+
+export type ReadinessState = "ready" | "available" | "in_progress" | "missing" | "outside";
+export interface ReadinessItem {
+  kind: ChecklistItem["kind"];
+  label: string;
+  state: ReadinessState;
+  note: string;
+}
+
+/**
+ * For each official requirement, whether ScholarForge already covers it
+ * (a linked résumé, a drafted essay), could cover it (a document exists but
+ * isn't linked), or it must come from elsewhere. Suggestions only: the
+ * official page decides what counts.
+ */
+export function readiness(a: Application, have: { resumes: number; transcripts: number }): ReadinessItem[] {
+  return a.scholarship.requirements.map((r) => {
+    const base = { kind: r.kind, label: r.label };
+    switch (r.kind) {
+      case "resume":
+        return a.resumeId
+          ? { ...base, state: "ready", note: "Résumé linked. Review it against this program before you submit." }
+          : have.resumes
+            ? { ...base, state: "available", note: "You have a résumé in ScholarForge. Link it below." }
+            : { ...base, state: "missing", note: "Create a résumé from your information." };
+      case "transcript":
+        return a.transcriptId
+          ? { ...base, state: "ready", note: "Transcript linked. If they require an official transcript, request it from your school or homeschool program." }
+          : have.transcripts
+            ? { ...base, state: "available", note: "You have a transcript in ScholarForge. Link it below." }
+            : { ...base, state: "missing", note: "Build a transcript, or request an official one from your school." };
+      case "essay": {
+        const drafted = a.essays.some((e) => e.draft.trim().split(/\s+/).length >= 50);
+        return drafted ? { ...base, state: "in_progress", note: "A draft is started below." } : { ...base, state: "missing", note: "Start a draft below from experiences in your profile." };
+      }
+      case "recommendation": {
+        const confirmed = a.recommenders.filter((x) => x.status === "confirmed" || x.status === "submitted").length;
+        return confirmed ? { ...base, state: "in_progress", note: `${confirmed} recommender${confirmed === 1 ? "" : "s"} confirmed.` } : { ...base, state: "outside", note: "Ask a teacher, coach or mentor early." };
+      }
+      case "financial_aid_form":
+        return { ...base, state: "outside", note: "Comes from the aid form itself (for example the FAFSA or CSS Profile)." };
+      case "test_scores":
+        return { ...base, state: "outside", note: "Send or report scores as the program directs." };
+      default:
+        return { ...base, state: "outside", note: "Prepare this as the official page describes." };
+    }
+  });
+}

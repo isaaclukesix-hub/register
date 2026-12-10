@@ -17,11 +17,11 @@ export function Hero() {
 
       <div className="mx-auto max-w-[1180px] px-5 pb-16 pt-32 sm:pt-40">
         <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
-          <h1 className="animate-rise font-display text-[48px] leading-[0.98] tracking-[-0.025em] text-navy text-balance sm:text-[76px] lg:text-[96px]">
+          <h1 className="animate-lift font-display text-[48px] leading-[0.98] tracking-[-0.025em] text-navy text-balance sm:text-[76px] lg:text-[96px]">
             Find scholarships made for <em className="not-italic text-brand-700">you.</em>
           </h1>
 
-          <p className="mt-7 max-w-2xl animate-rise text-[17px] leading-relaxed text-ink/65 text-pretty sm:text-lg" style={delay(120)}>
+          <p className="mt-7 max-w-2xl animate-lift text-[17px] leading-relaxed text-ink/65 text-pretty sm:text-lg" style={delay(120)}>
             Your grades, interests, experiences, and ambitions make you unique. Discover scholarships that match who you are and where you want to go.
           </p>
 

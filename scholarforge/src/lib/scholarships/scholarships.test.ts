@@ -94,7 +94,7 @@ describe("concepts and ranking", () => {
     expect(r.excluded.map((x) => x.reason)).toEqual(["The stated deadline has passed.", "Open to 11th grade only."]);
   });
   it("applies preferences and sorts", () => {
-    const essay = fx({ id: "e", requirements: [{ kind: "essay", label: "Essay" }], award: { text: "$5,000", minUSD: 5000, maxUSD: 5000, renewable: false } });
+    const essay = fx({ id: "e", requirements: [{ kind: "essay", label: "Essay" }, { kind: "recommendation", label: "Letter" }], award: { text: "$5,000", minUSD: 5000, maxUSD: 5000, renewable: false } });
     const none = fx({ id: "n" });
     const p = senior({ preferences: { essays: "fewer" } });
     expect(scoreScholarship(essay, p, undefined, TODAY).relevance).toBeLessThan(scoreScholarship(none, p, undefined, TODAY).relevance);
@@ -111,8 +111,9 @@ describe("concepts and ranking", () => {
 
 describe("dedupe and freshness", () => {
   it("merges the same program from two providers, keeping the newer record", () => {
-    const a = fx({ id: "x1", url: "https://www.example.org/award/", sources: [{ url: "https://www.example.org/award/", checkedAt: "2026-10-01" }] });
-    const b = fx({ id: "x2", url: "https://example.org/award", sources: [{ url: "https://example.org/award/faq", checkedAt: "2026-12-01" }] });
+    // Same official page and program name (one page can list several different programs).
+    const a = fx({ id: "x1", name: "Test Award", url: "https://www.example.org/award/", sources: [{ url: "https://www.example.org/award/", checkedAt: "2026-10-01" }] });
+    const b = fx({ id: "x2", name: "Test Award", url: "https://example.org/award", sources: [{ url: "https://example.org/award/faq", checkedAt: "2026-12-01" }] });
     const out = dedupe([a, b]);
     expect(out).toHaveLength(1);
     expect(out[0].id).toBe("x2");

@@ -36,6 +36,45 @@ can also paste or write a record by hand; it is validated against the schema bef
 Saved records are used by discovery on that device. Export them as JSON to propose additions to
 `src/data/scholarships/verified.json` after checking each one again.
 
+## Live research
+
+Live research has not been run against the real web from the development environment (no API key
+there). This is how to run it yourself, in your own environment. It spends real money, bounded by
+the limits below.
+
+1. In the Claude Console: create an API key, enable web search for the organization (Settings ›
+   Privacy or the web search setting), and set a monthly spend limit you're comfortable with.
+2. Create `.env.local` (gitignored; never commit it) with at least:
+   ```
+   ANTHROPIC_API_KEY=<your key>
+   SCHOLARSHIP_RESEARCH_ENABLED=true
+   FOUNDER_ACCESS_CODE=<12+ random characters>
+   ```
+   Leave `SCHOLARSHIP_RESEARCH_PUBLIC` unset so only you can trigger research.
+3. `npm run build && npm run start`.
+4. Either use the browser (unlock `/founder`, then answer the questions at `/discover`; results
+   appear first from the catalog, then live research streams in), or run the scripted check:
+   ```
+   FOUNDER_ACCESS_CODE=<same code> node scripts/live-research-check.mjs http://localhost:3000
+   ```
+   Add `--deep` for a comprehensive session (up to 24 searches, 40 pages, $3 by default), and
+   `--profile ./.data/me.json` to use your real profile from a file that stays out of git
+   (`.data/` is gitignored). The script prints each activity, the verified programs, the browse
+   list, rejections and estimated cost, and saves the full report under `.data/`.
+5. Open `/app/founder` › "Last research report" (browser runs) for searches run, sources
+   consulted, candidates, verified, duplicates, expired and ineligible removed, final
+   recommendations and estimated cost. "Research catalog" lists what was stored; approve or remove
+   records there, and use "Re-verify due records" to re-check stale ones.
+
+Target for a comprehensive test: 25 or more legitimate opportunities. Count only recommendations
+and browse items you have checked on the official page yourself. Don't lower the verification
+rules to reach the number; if it falls short, the report shows where candidates were lost
+(not found, could not verify, expired, ineligible), which tells us what to improve.
+
+Label each result: Excellent match, Useful, Irrelevant, Incorrect eligibility, Expired, Broken link,
+Previously unknown, and later Applied or Awarded. The counts on `/app/founder` are the product's
+real-world quality signal.
+
 ## Before charging anyone
 
 Payments are not active. `PREMIUM_ENFORCED` stays unset (everyone gets premium tools) until you have

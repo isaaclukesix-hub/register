@@ -1,10 +1,10 @@
 import { Hero } from "@/components/marketing/hero";
 import { Matching } from "@/components/marketing/matching";
 import { Trust } from "@/components/marketing/trust";
-import { ProductDemo } from "@/components/marketing/demo";
+import { ProductDemo } from "@/components/marketing/demo-section";
 import { Features } from "@/components/marketing/features";
 import { HowItWorks } from "@/components/marketing/how-it-works";
-import { TemplateGallery } from "@/components/marketing/template-gallery";
+import { LazyTemplateGallery } from "@/components/marketing/lazy-sections";
 import { Faq } from "@/components/marketing/faq";
 import { FinalCta } from "@/components/marketing/final-cta";
 import { Eyebrow, Reveal } from "@/components/marketing/reveal";
@@ -25,7 +25,7 @@ export default function HomePage() {
             <h2 className="mt-5 font-display text-[40px] leading-[1.04] tracking-[-0.02em] text-navy sm:text-[56px]">Six ways to look your best.</h2>
             <p className="mt-4 text-[16.5px] text-ink/60">Designed with registrars, admissions readers and hiring managers in mind.</p>
           </Reveal>
-          <TemplateGallery />
+          <LazyTemplateGallery />
         </div>
       </section>
       <Faq />

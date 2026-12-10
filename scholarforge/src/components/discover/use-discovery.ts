@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { emptyProfile, discoveryStateSchema, scholarshipSchema, type Scholarship, type StudentProfile } from "@/lib/scholarships/schema";
-import type { DiscoveryEvent, StageId } from "@/lib/scholarships/providers";
+import type { DiscoveryEvent, ResearchActivity, ResearchSummary, ResultEvent, StageId } from "@/lib/scholarships/providers";
 import type { Recommendation } from "@/lib/scholarships/ranking";
 
 export const LOCAL_KEY = "scholarforge.discovery.v1";
@@ -16,12 +16,38 @@ const WORKSPACE_KEY = "scholarforge.workspace.v1";
 /** Copy of the founder's curated records, kept so discovery can use them in cloud mode too. */
 export const CURATED_KEY = "scholarforge.curated.v1";
 
+export type ResearchMode = "standard" | "deep";
+/** Live research progress, shown alongside results that are already visible. */
+export interface ResearchState {
+  status: "running" | "done" | "unavailable" | "cancelled" | "failed";
+  mode?: ResearchMode;
+  tasks: { id: string; label: string; category: string }[];
+  /** Activities in the order they started; each is a real call the server is making. */
+  activities: ResearchActivity[];
+  summary?: ResearchSummary;
+  /** Founder-only diagnostic report. */
+  report?: unknown;
+  message?: string;
+}
+
 export type SearchState =
   | { phase: "idle" }
   | { phase: "running"; stages: Partial<Record<StageId, { status: "start" | "done"; detail?: string }>>; sources: Extract<DiscoveryEvent, { type: "source" }>[] }
-  | { phase: "done"; result: Extract<DiscoveryEvent, { type: "result" }>; sources: Extract<DiscoveryEvent, { type: "source" }>[] }
+  | { phase: "done"; result: ResultEvent; sources: Extract<DiscoveryEvent, { type: "source" }>[]; research?: ResearchState }
   | { phase: "error"; message: string }
   | { phase: "cancelled" };
+
+export const REPORT_KEY = "scholarforge.research-report.v1";
+
+/** Which documents exist in the local workspace, used only to rank (never sent with names or content). */
+function localMaterials(): { resume?: boolean; transcript?: boolean } {
+  try {
+    const ws = JSON.parse(window.localStorage.getItem(WORKSPACE_KEY) || "null");
+    return { resume: Boolean(ws?.resumes?.length), transcript: Boolean(ws?.transcripts?.length) };
+  } catch {
+    return {};
+  }
+}
 
 /** Curated records saved in this browser's local workspace (founder curation). */
 function localCurated(): Scholarship[] {
@@ -69,18 +95,21 @@ export function useDiscovery() {
     if (!on) window.localStorage.removeItem(LOCAL_KEY);
   }, []);
 
-  const run = useCallback(async (p: StudentProfile) => {
+  const run = useCallback(async (p: StudentProfile, mode: ResearchMode = "standard") => {
     ctrl.current?.abort();
     const c = new AbortController();
     ctrl.current = c;
     const sources: Extract<DiscoveryEvent, { type: "source" }>[] = [];
     let stages: Extract<SearchState, { phase: "running" }>["stages"] = {};
+    let result: ResultEvent | null = null;
+    let research: ResearchState | undefined;
+    const showDone = () => result && setSearch({ phase: "done", result, sources: [...sources], research: research && { ...research, activities: [...research.activities] } });
     setSearch({ phase: "running", stages, sources });
     try {
       const res = await fetch("/api/scholarships/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profile: p, curated: localCurated() }),
+        body: JSON.stringify({ profile: p, curated: localCurated(), research: { mode }, materials: localMaterials() }),
         signal: c.signal,
       });
       if (!res.ok || !res.body) {
@@ -108,12 +137,49 @@ export function useDiscovery() {
             sources.push(e);
             setSearch({ phase: "running", stages, sources: [...sources] });
           } else if (e.type === "result") {
-            setSearch({ phase: "done", result: e, sources: [...sources] });
+            result = e;
+            showDone();
+          } else if (e.type === "research_start") {
+            research = { status: "running", mode: e.mode, tasks: e.tasks, activities: [] };
+            showDone();
+          } else if (e.type === "activity" && research) {
+            const i = research.activities.findIndex((a) => a.id === e.id);
+            const a: ResearchActivity = { id: e.id, label: e.label, status: e.status, detail: e.detail };
+            if (i >= 0) research.activities[i] = a;
+            else research.activities.push(a);
+            showDone();
+          } else if (e.type === "research_done") {
+            research = { ...(research ?? { tasks: [], activities: [] }), status: e.summary.failed ? "failed" : "done", summary: e.summary, report: e.report };
+            if (e.report) {
+              try {
+                window.localStorage.setItem(REPORT_KEY, JSON.stringify(e.report));
+              } catch {}
+            }
+            showDone();
+          } else if (e.type === "research_unavailable") {
+            research = { status: "unavailable", tasks: [], activities: [], message: e.message };
+            showDone();
           }
         }
       }
+      // The stream ended. If research was still marked running, the connection dropped.
+      if (research?.status === "running") {
+        research = { ...research, status: "failed", message: "The connection closed before research finished. Results so far are kept." };
+        showDone();
+      }
+      if (result && result.partial) {
+        result = { ...result, partial: false };
+        showDone();
+      }
     } catch (e) {
-      if (c.signal.aborted) setSearch({ phase: "cancelled" });
+      if (result) {
+        // Keep everything already verified; only the research stops.
+        research = research
+          ? { ...research, status: c.signal.aborted ? "cancelled" : "failed", message: c.signal.aborted ? "Research stopped. Results found so far are kept." : "Research stopped early. Results found so far are kept." }
+          : undefined;
+        result = { ...result, partial: false };
+        if (ctrl.current === c || !c.signal.aborted) showDone();
+      } else if (c.signal.aborted) setSearch({ phase: "cancelled" });
       else setSearch({ phase: "error", message: e instanceof Error ? e.message : "The search failed." });
     }
   }, []);

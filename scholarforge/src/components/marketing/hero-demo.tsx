@@ -174,12 +174,16 @@ function Scene({ id }: { id: StepId }) {
           <Q>Finding scholarships for you</Q>
           <ul className="space-y-2.5">
             {["Reading your profile", "Checking scholarship sources", "Removing expired listings", "Checking eligibility", "Ranking by fit"].map((s, k) => (
-              <Appear key={s} delay={k * 0.35}>
-                <li className="flex items-center gap-3 text-[13.5px] text-ink">
-                  <StageIcon doneAfter={k * 0.35 + 0.5} />
-                  {s}
-                </li>
-              </Appear>
+              <motion.li
+                key={s}
+                className="flex items-center gap-3 text-[13.5px] text-ink"
+                initial={{ opacity: 0, y: travel.sm }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: duration.standard, delay: k * 0.35, ease: ease.out }}
+              >
+                <StageIcon doneAfter={k * 0.35 + 0.5} />
+                {s}
+              </motion.li>
             ))}
           </ul>
           <p className="mt-5 text-[12px] text-slate">The real search shows only the steps it is actually doing.</p>

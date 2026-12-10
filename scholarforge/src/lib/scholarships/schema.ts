@@ -85,6 +85,38 @@ export const sourceSchema = z.object({
   checkedAt: z.iso.date(),
 });
 
+export const VERIFICATION_STATUS = ["open_verified", "upcoming_verified", "deadline_unconfirmed", "needs_info", "closed", "unverified"] as const;
+export type VerificationStatus = (typeof VERIFICATION_STATUS)[number];
+export const SOURCE_KINDS = ["university", "government", "community_foundation", "foundation", "professional", "nonprofit", "company", "directory", "other"] as const;
+export type SourceKind = (typeof SOURCE_KINDS)[number];
+
+/**
+ * How a record was verified against its official source. Present on records
+ * found by live research; catalog and curated records were checked by a person.
+ * Evidence holds short quotes from the official page (provenance), never page copy.
+ */
+export const verificationSchema = z.object({
+  status: z.enum(VERIFICATION_STATUS),
+  method: z.enum(["official_page_fetch", "curator"]),
+  /** ISO timestamp of the fetch that produced this record. */
+  checkedAt: z.string().max(40),
+  sourceKind: z.enum(SOURCE_KINDS),
+  evidence: z
+    .array(z.object({ field: z.string().max(40), quote: z.string().max(300), url: z.string().max(2000) }))
+    .max(30)
+    .default([]),
+  flags: z.array(z.string().max(80)).max(20).default([]),
+  academicYear: z.string().max(20).nullable().default(null),
+  opensDate: z.iso.date().nullable().default(null),
+  /** Where the student applies, when the official page links somewhere other than itself. */
+  applicationUrl: z.string().max(2000).nullable().default(null),
+  /** The research category that surfaced it (e.g. "combination"). */
+  foundBy: z.string().max(40).optional(),
+  /** Set when the founder reviewed and approved the record. */
+  reviewedAt: z.string().max(40).optional(),
+});
+export type Verification = z.infer<typeof verificationSchema>;
+
 export const scholarshipSchema = z.object({
   id: z.string().min(1).max(80),
   name: z.string().trim().min(2).max(160),
@@ -122,6 +154,7 @@ export const scholarshipSchema = z.object({
   /** Concept ids (see concepts.ts) the program emphasizes, as stated by the source. */
   focus: z.array(z.string().max(40)).default([]),
   summary: z.string().trim().max(600).optional(),
+  verification: verificationSchema.optional(),
 });
 export type Scholarship = z.infer<typeof scholarshipSchema>;
 
@@ -157,7 +190,7 @@ export const applicationSchema = z.object({
 });
 export type Application = z.infer<typeof applicationSchema>;
 
-export const FEEDBACK_LABELS = ["excellent", "useful", "irrelevant", "incorrect_eligibility", "expired", "broken_link", "new_to_me"] as const;
+export const FEEDBACK_LABELS = ["excellent", "useful", "irrelevant", "incorrect_eligibility", "expired", "broken_link", "new_to_me", "applied", "awarded"] as const;
 export type FeedbackLabel = (typeof FEEDBACK_LABELS)[number];
 export const feedbackSchema = z.object({
   id: z.string(),

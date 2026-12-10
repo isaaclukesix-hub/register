@@ -132,6 +132,20 @@ details). Without a key, the UI shows a setup notice; the built-in discovery que
 rule-based checks still work. Rate limits (12 requests/minute and 200/day per
 user) are kept in memory per server instance; see "Security" below.
 
+## Live scholarship research
+
+When `SCHOLARSHIP_RESEARCH_ENABLED=true` and `ANTHROPIC_API_KEY` is set, discovery shows verified
+catalog results immediately and then researches the web live: it plans searches from the student's
+profile (minimal, non-identifying facts only), uses Claude's server-side web search to find leads,
+fetches each official page with web fetch, extracts facts with quotes, and keeps a fact only if its
+quote appears on the fetched page. Results stream in as they are verified; unconfirmed deadlines go to
+a separate browse list. Verified facts are stored in a shared catalog and reused.
+
+Spending is bounded per session (searches, page fetches, tokens, dollars, time), per client
+(sessions per hour) and per day (emergency cutoff), all configurable in `.env.example`. Live research
+is founder-only until `SCHOLARSHIP_RESEARCH_PUBLIC=true`. Details: [docs/RESEARCH.md](docs/RESEARCH.md).
+Founder test steps: [docs/FOUNDER_TESTING.md](docs/FOUNDER_TESTING.md#live-research).
+
 ## PDF export
 
 `POST /api/pdf` renders the document to static HTML with embedded fonts and prints it with

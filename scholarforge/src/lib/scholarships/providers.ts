@@ -9,7 +9,7 @@
 import catalogJson from "@/data/scholarships/verified.json";
 import { dedupe } from "./dedupe";
 import { profileConcepts } from "./concepts";
-import { rankScholarships, type Excluded, type Recommendation } from "./ranking";
+import { rankScholarships, type Excluded, type RankOptions, type Recommendation } from "./ranking";
 import { scholarshipSchema, type Scholarship, type StudentProfile } from "./schema";
 
 export interface ProviderQuery {
@@ -45,6 +45,11 @@ export const catalogProvider: ScholarshipProvider = {
   },
 };
 
+/** Records verified by earlier live research sessions (the shared research catalog). */
+export function researchCatalogProvider(load: () => Promise<Scholarship[]>): ScholarshipProvider {
+  return { id: "research-catalog", label: "Previously verified research", search: () => load() };
+}
+
 /** Records the signed-in student or founder curated from official pages themselves. */
 export function curatedProvider(records: unknown[]): ScholarshipProvider {
   return { id: "curated", label: "Your verified records", search: async () => records };
@@ -59,10 +64,49 @@ export const STAGE_LABELS: Record<StageId, string> = {
   rank: "Organizing your recommendations",
 };
 
+export type ResultEvent = {
+  type: "result";
+  recommendations: Recommendation[];
+  /** Legitimate programs whose current deadline could not be confirmed. Browse only. */
+  browse: Recommendation[];
+  excluded: { id: string; name: string; reason: string }[];
+  sourcesSearched: number;
+  sourcesFailed: number;
+  totalRecords: number;
+  /** True while live research is still adding verified records. */
+  partial?: boolean;
+};
+
+export type ResearchActivity = { id: string; label: string; status: "start" | "done" | "failed" | "skipped"; detail?: string };
+
 export type DiscoveryEvent =
   | { type: "stage"; stage: StageId; status: "start" | "done"; detail?: string }
   | { type: "source"; provider: string; label: string; status: "ok" | "failed" | "timeout"; count: number; invalid: number }
-  | { type: "result"; recommendations: Recommendation[]; excluded: { id: string; name: string; reason: string }[]; sourcesSearched: number; sourcesFailed: number; totalRecords: number };
+  | ResultEvent
+  | { type: "research_start"; mode: "standard" | "deep"; tasks: { id: string; label: string; category: string }[] }
+  | ({ type: "activity" } & ResearchActivity)
+  | { type: "research_done"; summary: ResearchSummary; report?: unknown }
+  | { type: "research_unavailable"; reason: string; message: string };
+
+export interface ResearchSummary {
+  verified: number;
+  candidates: number;
+  stopped: string | null;
+  failed: boolean;
+}
+
+export function toResultEvent(
+  ranked: { recommendations: Recommendation[]; browse: Recommendation[]; excluded: Excluded[] },
+  meta: { sourcesSearched: number; sourcesFailed: number; totalRecords: number; partial?: boolean },
+): ResultEvent {
+  return {
+    type: "result",
+    recommendations: ranked.recommendations,
+    browse: ranked.browse,
+    excluded: ranked.excluded.map((x) => ({ id: x.scholarship.id, name: x.scholarship.name, reason: x.reason })),
+    ...meta,
+  };
+}
 
 export function toQuery(p: StudentProfile, concepts = profileConcepts(p)): ProviderQuery {
   return { gradeLevel: p.gradeLevel, state: p.state, colleges: p.colleges.map((c) => c.name), concepts: [...concepts.keys()] };
@@ -76,7 +120,8 @@ export async function runDiscovery(
   emit: (e: DiscoveryEvent) => void,
   signal: AbortSignal = new AbortController().signal,
   today = new Date(),
-): Promise<{ recommendations: Recommendation[]; excluded: Excluded[] }> {
+  opts: RankOptions & { partial?: boolean } = {},
+): Promise<{ recommendations: Recommendation[]; browse: Recommendation[]; excluded: Excluded[]; records: Scholarship[]; sourcesFailed: number }> {
   emit({ type: "stage", stage: "profile", status: "start" });
   const concepts = profileConcepts(profile);
   emit({ type: "stage", stage: "profile", status: "done", detail: `${concepts.size} interest areas from your answers` });
@@ -116,18 +161,11 @@ export async function runDiscovery(
   emit({ type: "stage", stage: "verify", status: "done", detail: unique.length < all.length ? `${all.length - unique.length} duplicates merged` : undefined });
 
   emit({ type: "stage", stage: "eligibility", status: "start" });
-  const ranked = rankScholarships(unique, profile, today);
+  const ranked = rankScholarships(unique, profile, today, opts);
   emit({ type: "stage", stage: "eligibility", status: "done", detail: `${ranked.excluded.length} set aside` });
 
   emit({ type: "stage", stage: "rank", status: "start" });
   emit({ type: "stage", stage: "rank", status: "done" });
-  emit({
-    type: "result",
-    recommendations: ranked.recommendations,
-    excluded: ranked.excluded.map((x) => ({ id: x.scholarship.id, name: x.scholarship.name, reason: x.reason })),
-    sourcesSearched: providers.length,
-    sourcesFailed: failed,
-    totalRecords: unique.length,
-  });
-  return ranked;
+  emit(toResultEvent(ranked, { sourcesSearched: providers.length, sourcesFailed: failed, totalRecords: unique.length, partial: opts.partial }));
+  return { ...ranked, records: unique, sourcesFailed: failed };
 }

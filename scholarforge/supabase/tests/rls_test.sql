@@ -74,6 +74,18 @@ select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001
 select pg_temp.expect((select count(*) from public.student_discovery) = 0, 'other user cannot read discovery data');
 select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-0000-0000-000000000002', false);
 
+-- Research catalog: readable, never writable by users; usage is server-only.
+reset role;
+insert into public.scholarship_catalog (id, record, status, official_url_key) values ('wr-test', '{"name":"Fictional"}', 'open_verified', 'example.org/x');
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-0000-0000-000000000002', false);
+select pg_temp.expect((select count(*) from public.scholarship_catalog) = 1, 'users can read the research catalog');
+select pg_temp.expect_error($$insert into public.scholarship_catalog (id, record, status, official_url_key) values ('wr-x', '{}', 'open_verified', 'k')$$, 'users cannot add catalog records');
+select pg_temp.expect_error($$update public.scholarship_catalog set status = 'closed' where id = 'wr-test'$$, 'users cannot change catalog records');
+select pg_temp.expect_error($$delete from public.scholarship_catalog where id = 'wr-test'$$, 'users cannot delete catalog records');
+select pg_temp.expect_error($$select count(*) from public.research_usage$$, 'users cannot read research usage');
+select pg_temp.expect_error($$insert into public.research_usage (mode) values ('standard')$$, 'users cannot write research usage');
+
 -- ---------- anonymous ----------
 reset role;
 set role anon;
@@ -82,6 +94,9 @@ select pg_temp.expect((select count(*) from public.transcripts) = 0, 'anon canno
 select pg_temp.expect((select count(*) from public.profiles) = 0, 'anon cannot read profiles');
 select pg_temp.expect_error($$select count(*) from public.student_discovery$$, 'anon has no access to discovery data');
 select pg_temp.expect((select count(*) from public.templates) = 6, 'anon can read templates');
+select pg_temp.expect((select count(*) from public.scholarship_catalog) = 1, 'anon can read the research catalog');
+select pg_temp.expect_error($$insert into public.scholarship_catalog (id, record, status, official_url_key) values ('wr-y', '{}', 'open_verified', 'k')$$, 'anon cannot add catalog records');
+select pg_temp.expect_error($$select count(*) from public.research_usage$$, 'anon cannot read research usage');
 select pg_temp.expect_error($$select public.delete_own_account()$$, 'anon cannot call delete_own_account');
 
 -- ---------- account deletion ----------

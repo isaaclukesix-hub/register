@@ -9,13 +9,15 @@ import { TopbarSlot } from "@/components/app/shell";
 import { ConfirmDialog } from "@/components/app/confirm";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/form";
-import { canTransition, progress, transition } from "@/lib/scholarships/checklist";
+import { canTransition, progress, readiness, transition, type ReadinessState } from "@/lib/scholarships/checklist";
 import { deadlineState, isStale } from "@/lib/scholarships/freshness";
 import { awardLabel, deadlineLabel } from "@/lib/scholarships/format";
 import { APPLICATION_STATUS, type Application, type ApplicationStatus } from "@/lib/scholarships/schema";
 import { cn, uid } from "@/lib/utils";
 
 const STATUS_TEXT: Record<ApplicationStatus, string> = { saved: "Saved", planning: "Planning", in_progress: "In progress", submitted: "Submitted", awarded: "Awarded", not_awarded: "Not awarded", withdrawn: "Withdrawn" };
+const READY_TEXT: Record<ReadinessState, string> = { ready: "Ready", available: "You have this", in_progress: "In progress", missing: "Missing", outside: "From elsewhere" };
+const READY_TONE: Record<ReadinessState, string> = { ready: "text-emerald-700", available: "text-brand", in_progress: "text-slate", missing: "text-amber-700", outside: "text-slate" };
 const REC_TEXT = { to_ask: "To ask", asked: "Asked", confirmed: "Confirmed", submitted: "Submitted" } as const;
 
 function words(s: string) {
@@ -85,6 +87,9 @@ export default function ApplicationPage({ params }: { params: Promise<{ id: stri
               </Select>
             </label>
             <ButtonLink href={s.url} target="_blank" rel="noopener noreferrer" variant="secondary" size="sm"><ExternalLink /> Official page</ButtonLink>
+            {s.verification?.applicationUrl && s.verification.applicationUrl !== s.url ? (
+              <ButtonLink href={s.verification.applicationUrl} target="_blank" rel="noopener noreferrer" variant="secondary" size="sm"><ExternalLink /> Where to apply</ButtonLink>
+            ) : null}
             <IconButton label="Remove application" size="sm" onClick={() => setConfirmRemove(true)}><Trash2 /></IconButton>
           </div>
         </div>
@@ -150,6 +155,23 @@ export default function ApplicationPage({ params }: { params: Promise<{ id: stri
           </div>
 
           <aside className="space-y-6">
+            {s.requirements.length ? (
+              <Panel className="p-4">
+                <p className="text-[12.5px] font-medium text-ink">What you already have</p>
+                <p className="mt-0.5 text-[12px] text-slate">Matched against the official requirements. You submit everything yourself on the official site.</p>
+                <ul className="mt-3 space-y-2.5 text-[12.5px]">
+                  {readiness(app, { resumes: ws.resumes.length, transcripts: ws.transcripts.length }).map((r, i) => (
+                    <li key={i}>
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className="min-w-0 truncate text-ink">{r.label}</span>
+                        <span className={cn("shrink-0 text-[11.5px] font-medium", READY_TONE[r.state])}>{READY_TEXT[r.state]}</span>
+                      </span>
+                      <span className="block text-[11.5px] text-slate">{r.note}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            ) : null}
             <Panel className="p-4">
               <p className="text-[12.5px] font-medium text-ink">Documents</p>
               <p className="mt-0.5 text-[12px] text-slate">Link the documents you&apos;ll submit.</p>

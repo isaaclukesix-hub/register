@@ -81,7 +81,9 @@ src/app/api/profile/extract              Activity extraction from the student's 
 | --- | --- |
 | Verified catalog (`verified.json`) | Wired in; currently empty (see decision 1) |
 | Curated records | Founder adds records from official pages at `/app/founder`; used by discovery on that device |
-| External APIs | None integrated. Adding one means implementing `ScholarshipProvider` and passing records through `validateRecords`, which enforces the schema and provenance |
+| Research catalog | Programs verified by earlier live research sessions (Supabase `scholarship_catalog`, or a local file) |
+| Live research | Claude web search + web fetch, verified against the official page; see [RESEARCH.md](RESEARCH.md) |
+| Other external APIs | None. Adding one means implementing `ScholarshipProvider` and passing records through `validateRecords`, which enforces the schema and provenance |
 
 Providers run in parallel with an 8 second timeout each; a failing provider is reported as a
 source status and does not fail the search.
@@ -96,3 +98,5 @@ source status and does not fail the search.
   language confirmation, empty results, API failure, slow network and cancel, mobile with reduced
   motion, save → application → checklist persistence, founder lock).
 - `e2e/responsive.e2e.mjs`: horizontal overflow at 320–1920 px.
+- `src/lib/research/research.test.ts` and `e2e/research.e2e.mjs` (against `e2e/mock-anthropic.mjs`):
+  live research pipeline and UI with mocked provider responses. See RESEARCH.md › Testing.

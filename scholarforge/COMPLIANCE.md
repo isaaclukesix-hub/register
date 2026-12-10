@@ -60,3 +60,15 @@ items below need review by qualified counsel before launch.
 12. **Payments.** None are active. Before enabling `PREMIUM_ENFORCED` and a payment provider, add
     refund and cancellation terms, tax handling, and age-appropriate purchase flows (most users are
     minors).
+13. **Live research providers.** Research uses Anthropic's web search and web fetch tools. Review
+    Anthropic's commercial terms and usage policies for this use. Search results must be shown with
+    citations to their sources when displayed; ScholarForge shows only facts it re-verified on the
+    official page, each with its quote and a link to that page. Web search with dynamic filtering is
+    not ZDR-eligible (it is off here). Website publishers may log fetched URLs.
+14. **Publisher content.** The research catalog stores normalized facts and short evidence quotes
+    with links, not page copies or descriptions. Confirm this is acceptable for the sources you rely
+    on, honor removal requests, and don't fetch sites whose terms prohibit automated access (web
+    fetch respects robots.txt).
+15. **Research data.** Research requests include only coarse profile facts (see RESEARCH.md ›
+    Privacy). The catalog and `research_usage` contain no student data. Update the Privacy Policy to
+    say that live research sends these facts to Anthropic before enabling `SCHOLARSHIP_RESEARCH_PUBLIC`.

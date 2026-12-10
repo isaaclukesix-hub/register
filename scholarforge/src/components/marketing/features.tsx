@@ -3,9 +3,7 @@ import { motion } from "motion/react";
 import { Check, FileDown, Lightbulb } from "lucide-react";
 import { sampleResume, sampleTranscript } from "@/lib/data/sample";
 import { computeGpa, computeSubjectGpas, formatCredits, formatGpa } from "@/lib/gpa/engine";
-import { Paper } from "@/components/documents/paper";
-import { TranscriptDocument } from "@/components/documents/transcript-document";
-import { ResumeDocument } from "@/components/documents/resume-document";
+import { LazyDocPreview } from "./lazy-sections";
 import type { Resume } from "@/types";
 import { Eyebrow, Reveal } from "./reveal";
 
@@ -69,9 +67,7 @@ function TranscriptFeature() {
         >
           {/* A close crop of the header and first year, so this reads differently from the hero. */}
           <div className="h-[380px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_72%,transparent)] sm:h-[440px]">
-            <Paper margin={0.55} firstPageOnly>
-              <TranscriptDocument transcript={transcript} />
-            </Paper>
+            <LazyDocPreview margin={0.55} transcript={transcript} />
           </div>
           <motion.div
             initial={{ opacity: 0, x: 20 }}
@@ -119,9 +115,7 @@ function ResumeFeature() {
             className="absolute top-6 w-[56%] max-w-[300px]"
             style={{ left: `${8 + i * 18}%`, zIndex: i }}
           >
-            <Paper margin={0.5} firstPageOnly>
-              <ResumeDocument resume={v.r} />
-            </Paper>
+            <LazyDocPreview margin={0.5} resume={v.r} />
             <span className="absolute -top-3 left-3 rounded-md bg-navy px-2 py-0.5 text-[10.5px] font-medium text-white shadow">{v.label}</span>
           </motion.div>
         ))}

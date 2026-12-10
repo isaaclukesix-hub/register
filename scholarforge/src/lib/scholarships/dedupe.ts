@@ -4,10 +4,13 @@
  */
 import type { Scholarship } from "./schema";
 
+const programKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+/** Official page plus program name: one page can list several programs. */
 export function identity(s: Scholarship): string {
   try {
     const u = new URL(s.url);
-    return `${u.hostname.replace(/^www\./, "")}${u.pathname.replace(/\/+$/, "")}`.toLowerCase();
+    return `${u.hostname.replace(/^www\./, "")}${u.pathname.replace(/\/+$/, "")}#${programKey(s.name)}`.toLowerCase();
   } catch {
     return `${s.provider}|${s.name}`.toLowerCase();
   }

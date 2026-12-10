@@ -35,6 +35,8 @@
   --animate-pulse-dot: pulse-dot 1.4s ease-in-out infinite;
   /* Hero entrance in CSS so it runs before hydration (keeps LCP fast). Duration = motion token "reveal". */
   --animate-rise: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  /* Hero text: movement only, so it is visible (and counts as painted) from the first frame. */
+  --animate-lift: lift 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
 
   @keyframes shimmer {
     from { background-position: -400px 0; }
@@ -43,6 +45,10 @@
   @keyframes fade-in {
     from { opacity: 0; transform: translateY(2px); }
     to { opacity: 1; transform: none; }
+  }
+  @keyframes lift {
+    from { transform: translateY(14px); }
+    to { transform: none; }
   }
   @keyframes rise {
     from { opacity: 0; transform: translateY(14px); }

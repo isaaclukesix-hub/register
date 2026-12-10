@@ -56,7 +56,7 @@ export function DiscoverExperience() {
   };
   const plan = (id: string) => {
     if (d.search.phase !== "done") return;
-    d.handoff(d.search.result.recommendations, id);
+    d.handoff([...d.search.result.recommendations, ...(d.search.result.browse ?? [])], id);
     router.push(`/app/scholarships?plan=${encodeURIComponent(id)}`);
   };
 
@@ -82,6 +82,12 @@ export function DiscoverExperience() {
         ) : d.search.phase === "done" ? (
           <Results
             recs={d.search.result.recommendations}
+            browse={d.search.result.browse}
+            research={d.search.research}
+            partial={d.search.result.partial}
+            onCancelResearch={d.cancel}
+            onRetryResearch={() => d.run(d.profile)}
+            onDeepResearch={() => d.run(d.profile, "deep")}
             excluded={d.search.result.excluded}
             sourcesFailed={d.search.result.sourcesFailed}
             totalRecords={d.search.result.totalRecords}

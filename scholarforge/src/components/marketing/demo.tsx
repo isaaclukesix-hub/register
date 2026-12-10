@@ -10,7 +10,6 @@ import { Paper } from "@/components/documents/paper";
 import { TranscriptDocument } from "@/components/documents/transcript-document";
 import { ResumeDocument } from "@/components/documents/resume-document";
 import { cn } from "@/lib/utils";
-import { Eyebrow, Reveal } from "./reveal";
 import { ProgressRing } from "./widgets";
 
 type Tab = "transcript" | "resume" | "assistant" | "dashboard";
@@ -21,26 +20,11 @@ const TABS: { id: Tab; label: string; icon: typeof FileText }[] = [
   { id: "dashboard", label: "Dashboard", icon: BarChart3 },
 ];
 
-export function ProductDemo() {
+/** The interactive demo (tabs and panels). Loaded after the page is interactive; see lazy-sections.tsx. */
+export function ProductDemoBody() {
   const [tab, setTab] = useState<Tab>("transcript");
   return (
-    <section id="documents" className="relative scroll-mt-24 py-24 sm:py-32">
-      <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#fff,#f5f8fd_30%,#f5f8fd_70%,#fff)]" />
-      <div className="mx-auto max-w-[1120px] px-6">
-        <Reveal className="mx-auto max-w-2xl text-center">
-          <Eyebrow>When it’s time to apply</Eyebrow>
-          <h2 className="mt-5 font-display text-[40px] leading-[1.04] tracking-[-0.02em] text-navy sm:text-[56px]">
-            Your transcript and résumé, ready for every application.
-          </h2>
-          <p className="mt-4 text-[16.5px] text-ink/60">
-            Many scholarships ask for a transcript and a résumé. Build both once and reuse them. Try it here: this runs the same
-            engine as the app, with a fictional student and nothing saved.{" "}
-            <a href="/demo" className="text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
-              Or open the full sample workspace.
-            </a>
-          </p>
-        </Reveal>
-
+    <>
         <div role="tablist" aria-label="Product demonstration" className="mx-auto mt-12 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border border-line bg-white p-1 shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
           {TABS.map((t) => (
             <button
@@ -80,8 +64,7 @@ export function ProductDemo() {
             </motion.div>
           </AnimatePresence>
         </div>
-      </div>
-    </section>
+    </>
   );
 }
 

@@ -2,24 +2,36 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Bookmark, BookmarkCheck, Columns3, Search, Share2, SlidersHorizontal, X } from "lucide-react";
-import type { Recommendation, SortKey } from "@/lib/scholarships/ranking";
-import { sortRecommendations } from "@/lib/scholarships/ranking";
-import { awardLabel, deadlineLabel } from "@/lib/scholarships/format";
+import type { RecCategory, Recommendation, SortKey } from "@/lib/scholarships/ranking";
+import { CATEGORY_LABELS, REC_CATEGORIES, sortRecommendations } from "@/lib/scholarships/ranking";
+import { awardLabel, deadlineLabel, verificationLabel } from "@/lib/scholarships/format";
 import { CONCEPTS, isConcept } from "@/lib/scholarships/concepts";
 import type { FeedbackLabel } from "@/lib/scholarships/schema";
 import { duration, ease } from "@/lib/motion/tokens";
 import { cn } from "@/lib/utils";
+import { ResearchStatus } from "./research-status";
 import { ScholarshipDetail } from "./scholarship-detail";
+import type { ResearchState } from "./use-discovery";
 
 type Filter = "all" | "saved" | "eligible" | "closing";
 const PAGE = 25;
 const BAND_DOT: Record<Recommendation["band"], string> = { strong: "bg-brand", good: "bg-electric", possible: "bg-slate-300" };
 const BAND_TEXT: Record<Recommendation["band"], string> = { strong: "Strong fit", good: "Good fit", possible: "Possible fit" };
 
+const TONE: Record<"ok" | "info" | "warn", string> = { ok: "text-emerald-700", info: "text-slate", warn: "text-amber-700" };
+
 export function Results({
-  recs, excluded, sourcesFailed, totalRecords, saved, toggleSave, onPlan, onEdit, founder, feedback, onFeedback,
+  recs, browse = [], excluded, sourcesFailed, totalRecords, saved, toggleSave, onPlan, onEdit, founder, feedback, onFeedback,
+  research, partial, onCancelResearch, onRetryResearch, onDeepResearch,
 }: {
   recs: Recommendation[];
+  browse?: Recommendation[];
+  research?: ResearchState;
+  /** True while live research may still add results. */
+  partial?: boolean;
+  onCancelResearch?: () => void;
+  onRetryResearch?: () => void;
+  onDeepResearch?: () => void;
   excluded: { id: string; name: string; reason: string }[];
   sourcesFailed: number;
   totalRecords: number;
@@ -39,10 +51,18 @@ export function Results({
   const [showCompare, setShowCompare] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   const [shared, setShared] = useState(false);
+  const [cat, setCat] = useState<RecCategory | null>(null);
+
+  const catCounts = useMemo(() => {
+    const c = Object.fromEntries(REC_CATEGORIES.map((k) => [k, 0])) as Record<RecCategory, number>;
+    for (const r of recs) for (const k of r.categories ?? []) c[k]++;
+    return c;
+  }, [recs]);
 
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
     const filtered = recs.filter((r) => {
+      if (cat && !(r.categories ?? []).includes(cat)) return false;
       if (filter === "saved" && !saved.includes(r.scholarship.id)) return false;
       if (filter === "eligible" && r.eligibility.status !== "eligible") return false;
       if (filter === "closing" && r.deadline !== "closing_soon") return false;
@@ -50,9 +70,10 @@ export function Results({
       return `${r.scholarship.name} ${r.scholarship.provider} ${r.scholarship.summary ?? ""}`.toLowerCase().includes(s);
     });
     return sortRecommendations(filtered, sort);
-  }, [recs, q, filter, sort, saved]);
+  }, [recs, q, filter, sort, saved, cat]);
 
-  const open = recs.find((r) => r.scholarship.id === openId) ?? null;
+  const open = recs.find((r) => r.scholarship.id === openId) ?? browse.find((r) => r.scholarship.id === openId) ?? null;
+  const researching = research?.status === "running";
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpenId(null);
     window.addEventListener("keydown", onKey);
@@ -71,17 +92,26 @@ export function Results({
     } catch {}
   };
 
-  if (!recs.length) return <EmptyResults totalRecords={totalRecords} excluded={excluded} sourcesFailed={sourcesFailed} onEdit={onEdit} />;
+  const researchBox = research ? (
+    <ResearchStatus research={research} onCancel={onCancelResearch ?? (() => {})} onRetry={onRetryResearch ?? (() => {})} onDeep={founder ? onDeepResearch : undefined} />
+  ) : null;
+
+  if (!recs.length && !browse.length)
+    return (
+      <EmptyResults totalRecords={totalRecords} excluded={excluded} sourcesFailed={sourcesFailed} onEdit={onEdit} researching={researching || Boolean(partial)}>
+        {researchBox}
+      </EmptyResults>
+    );
 
   return (
     <div className="mx-auto w-full max-w-[1120px] px-5 pb-24 pt-8 sm:pt-12">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-[38px] leading-[1.02] tracking-[-0.02em] text-navy sm:text-[52px]">
-            {recs.length} scholarship{recs.length === 1 ? "" : "s"} for you
+            {recs.length} scholarship{recs.length === 1 ? "" : "s"} for you{researching ? " so far" : ""}
           </h1>
           <p className="mt-2 text-[14.5px] text-slate">
-            Ranked by how well each program fits your answers. {excluded.length ? `${excluded.length} more didn't fit your eligibility or had closed.` : ""}
+            Ranked by how well each program fits your answers.{browse.length ? ` ${browse.length} more to check below.` : ""} {excluded.length ? `${excluded.length} more didn't fit your eligibility or had closed.` : ""}
             {sourcesFailed ? ` ${sourcesFailed} source${sourcesFailed === 1 ? " was" : "s were"} unavailable; results may be incomplete.` : ""}
           </p>
         </div>
@@ -92,6 +122,8 @@ export function Results({
           </button>
         </div>
       </div>
+
+      {researchBox}
 
       {/* Filters live in one row above the list. */}
       <div className="sticky top-14 z-10 -mx-5 mt-8 flex flex-wrap items-center gap-2 border-b border-line bg-[#f7f9fc]/90 px-5 py-3 backdrop-blur">
@@ -119,6 +151,22 @@ export function Results({
         </label>
       </div>
 
+      {REC_CATEGORIES.some((k) => catCounts[k] > 0) ? (
+        <div className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pt-3 pb-1 [scrollbar-width:none]" role="group" aria-label="Categories">
+          {REC_CATEGORIES.filter((k) => catCounts[k] > 0).map((k) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={cat === k}
+              onClick={() => { setCat(cat === k ? null : k); setLimit(PAGE); }}
+              className={cn("h-8 shrink-0 rounded-full border px-3 text-[12.5px] transition-colors", cat === k ? "border-navy bg-navy text-white" : "border-line bg-white text-ink/80 hover:border-slate-300")}
+            >
+              {CATEGORY_LABELS[k]} <span className={cat === k ? "text-white/70" : "text-slate"}>{catCounts[k]}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       <ul className="mt-2 divide-y divide-line" aria-label="Scholarships">
         <AnimatePresence initial={false}>
           {list.slice(0, limit).map((r) => {
@@ -131,6 +179,7 @@ export function Results({
                     <span className="flex items-center gap-2 text-[12px] text-slate">
                       <span className={cn("size-1.5 rounded-full", BAND_DOT[r.band])} /> {BAND_TEXT[r.band]}
                       {r.eligibility.status === "needs_confirmation" ? <span>· Some eligibility to confirm</span> : null}
+                      {verificationLabel(s) ? <span className={cn("max-sm:hidden", TONE[verificationLabel(s)!.tone])}>· {verificationLabel(s)!.text}</span> : null}
                     </span>
                     <span className="mt-0.5 block truncate text-[16px] font-medium text-navy group-hover:underline group-hover:decoration-line group-hover:underline-offset-4">{s.name}</span>
                     <span className="block truncate text-[13px] text-slate">{r.reasons[0] ?? s.provider}</span>
@@ -157,7 +206,29 @@ export function Results({
           <button type="button" onClick={() => setLimit((l) => l + PAGE)} className="h-10 rounded-xl border border-line bg-white px-4 text-[13.5px] text-ink hover:border-slate-300">Show {Math.min(PAGE, list.length - limit)} more</button>
         </div>
       ) : null}
-      {!list.length ? <p className="py-16 text-center text-[14px] text-slate">Nothing matches these filters.</p> : null}
+      {!list.length ? <p className="py-16 text-center text-[14px] text-slate">{recs.length ? "Nothing matches these filters." : "No confirmed matches yet."}</p> : null}
+
+      {browse.length ? (
+        <section className="mt-12" aria-labelledby="browse-title">
+          <h2 id="browse-title" className="text-[17px] font-semibold text-navy">Programs to check: deadline not confirmed</h2>
+          <p className="mt-1 max-w-2xl text-[13.5px] text-slate">
+            These programs are real and appear on their sponsors&apos; official pages, but we couldn&apos;t confirm this year&apos;s deadline. They aren&apos;t recommendations yet. Check the official page before you spend time on them.
+          </p>
+          <ul className="mt-3 divide-y divide-line rounded-2xl border border-line bg-white">
+            {browse.map((r) => (
+              <li key={r.scholarship.id}>
+                <button type="button" onClick={() => setOpenId(r.scholarship.id)} className="flex w-full items-center gap-4 px-4 py-3 text-left hover:bg-mist/50">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14.5px] font-medium text-navy">{r.scholarship.name}</span>
+                    <span className="block truncate text-[12.5px] text-slate">{r.scholarship.provider}</span>
+                  </span>
+                  <span className="shrink-0 text-[13px] tabular-nums text-ink/80">{awardLabel(r.scholarship)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {excluded.length ? (
         <details className="mt-10 text-[13.5px] text-slate">
@@ -241,7 +312,26 @@ function CompareDialog({ recs, onClose }: { recs: Recommendation[]; onClose: () 
   );
 }
 
-function EmptyResults({ totalRecords, excluded, sourcesFailed, onEdit }: { totalRecords: number; excluded: { id: string; name: string; reason: string }[]; sourcesFailed: number; onEdit: () => void }) {
+function EmptyResults({
+  totalRecords, excluded, sourcesFailed, onEdit, researching, children,
+}: {
+  totalRecords: number;
+  excluded: { id: string; name: string; reason: string }[];
+  sourcesFailed: number;
+  onEdit: () => void;
+  researching?: boolean;
+  children?: React.ReactNode;
+}) {
+  if (researching)
+    return (
+      <div className="mx-auto max-w-[640px] px-5 py-16 sm:py-24">
+        <h1 className="text-center font-display text-[38px] leading-[1.05] tracking-[-0.02em] text-navy sm:text-[46px]">Checking official sources</h1>
+        <p className="mx-auto mt-3 max-w-md text-center text-[15px] text-slate">
+          Nothing in the verified catalog fits yet, so ScholarForge is searching official sites now. Programs appear here as each one is confirmed.
+        </p>
+        {children}
+      </div>
+    );
   return (
     <div className="mx-auto max-w-[600px] px-5 py-20 text-center sm:py-28">
       <h1 className="font-display text-[38px] leading-[1.05] tracking-[-0.02em] text-navy sm:text-[46px]">
@@ -257,6 +347,7 @@ function EmptyResults({ totalRecords, excluded, sourcesFailed, onEdit }: { total
         <button type="button" onClick={onEdit} className="h-11 rounded-xl bg-navy px-5 text-[14.5px] font-medium text-white">Edit my answers</button>
         <a href="/app" className="inline-flex h-11 items-center rounded-xl px-4 text-[14px] text-ink underline decoration-line underline-offset-4">Build my transcript and résumé meanwhile</a>
       </div>
+      {children ? <div className="text-left">{children}</div> : null}
       {excluded.length ? (
         <ul className="mx-auto mt-10 max-w-md space-y-1.5 text-left text-[13.5px] text-slate">{excluded.map((x) => <li key={x.id}><span className="text-ink/80">{x.name}</span>: {x.reason}</li>)}</ul>
       ) : null}

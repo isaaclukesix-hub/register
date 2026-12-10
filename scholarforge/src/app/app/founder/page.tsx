@@ -16,10 +16,11 @@ import { deadlineState } from "@/lib/scholarships/freshness";
 import { dedupe as dedupeScholarships } from "@/lib/scholarships/dedupe";
 import { CURATED_KEY } from "@/components/discover/use-discovery";
 import { FEEDBACK_KEY } from "@/components/discover/discover-experience";
+import { FounderResearch } from "@/components/app/founder-research";
 
 const LABEL_TEXT: Record<FeedbackLabel, string> = {
   excellent: "Excellent match", useful: "Useful", irrelevant: "Irrelevant", incorrect_eligibility: "Incorrect eligibility",
-  expired: "Expired", broken_link: "Broken link", new_to_me: "Previously unknown opportunity",
+  expired: "Expired", broken_link: "Broken link", new_to_me: "Previously unknown opportunity", applied: "Applied", awarded: "Awarded",
 };
 
 export default function FounderPage() {
@@ -94,7 +95,7 @@ function FounderTools() {
 
         <section className="mb-10">
           <SectionTitle>Match feedback</SectionTitle>
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4 lg:grid-cols-7">
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-3 lg:grid-cols-9">
             {FEEDBACK_LABELS.map((l) => (
               <div key={l} className="bg-white px-3 py-3">
                 <p className="text-[11.5px] leading-tight text-slate">{LABEL_TEXT[l]}</p>
@@ -106,6 +107,8 @@ function FounderTools() {
             {total ? `${total} labels so far. ${problems} point to a data or matching problem worth fixing.` : "Label results from the detail panel in discovery. Counts appear here."}
           </p>
         </section>
+
+        <FounderResearch />
 
         <section className="mb-10">
           <SectionTitle>Add a scholarship from its official page</SectionTitle>
