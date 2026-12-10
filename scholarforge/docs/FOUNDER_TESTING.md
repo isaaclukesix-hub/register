@@ -38,6 +38,10 @@ Saved records are used by discovery on that device. Export them as JSON to propo
 
 ## Live research
 
+For the step-by-step validation run (preflight, fictional session, reuse test, your real profile,
+quality rubric, and carrying a match through to an application), follow
+[FOUNDER_VALIDATION.md](FOUNDER_VALIDATION.md).
+
 Live research has not been run against the real web from the development environment (no API key
 there). This is how to run it yourself, in your own environment. It spends real money, bounded by
 the AI budget: $10 a month and $2 a day by default (`AI_MONTHLY_BUDGET_USD`, `AI_DAILY_BUDGET_USD`).

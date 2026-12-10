@@ -95,13 +95,37 @@ if (unavailable) {
   console.error(`\nLive research did not run: ${unavailable.message} (${unavailable.reason})`);
   process.exit(1);
 }
-console.log("\n=== Recommendations (verified on official pages) ===");
-for (const r of last?.recommendations ?? []) {
+// Everything needed to judge quality by hand: who it's for, what it pays, when it's due, where to apply, and the quoted evidence.
+const describe = (r) => {
   const s = r.scholarship;
-  console.log(`- ${s.name} | ${s.provider} | ${s.award.text ?? "amount not stated"} | deadline ${s.deadline.date ?? (s.deadline.rolling ? "rolling" : "?")} | ${s.verification?.status ?? "catalog"} | ${s.url}`);
-}
+  const v = s.verification;
+  const e = s.eligibility ?? {};
+  const elig = [
+    e.gradeLevels?.length ? `grades: ${e.gradeLevels.join("/")}` : null,
+    e.states?.length ? `states: ${e.states.join(",")}` : null,
+    e.universities?.length ? `schools: ${e.universities.join("; ")}` : null,
+    e.minGpa ? `min GPA ${e.minGpa.value}/${e.minGpa.scale}` : null,
+    e.citizenship?.length ? `citizenship: ${e.citizenship.join("/")}` : null,
+    e.financialNeed && e.financialNeed !== "not_mentioned" ? `financial need ${e.financialNeed}` : null,
+    ...(e.other ?? []).slice(0, 3),
+  ].filter(Boolean);
+  const lines = [
+    `- ${s.name} (${s.provider})`,
+    `    award: ${s.award.text ?? "not stated"} | deadline: ${s.deadline.date ?? (s.deadline.rolling ? "rolling" : s.deadline.text ?? "?")} | status: ${v?.status ?? "catalog"}${v?.academicYear ? ` | year ${v.academicYear}` : ""}`,
+    `    fit: ${r.band} | eligibility: ${r.eligibility?.status ?? "?"}${r.eligibility?.toConfirm?.length ? ` (confirm: ${r.eligibility.toConfirm.slice(0, 3).join("; ")})` : ""}`,
+    r.reasons?.length ? `    why: ${r.reasons.slice(0, 3).join("; ")}` : null,
+    `    eligibility on page: ${elig.join(" | ") || "none extracted"}`,
+    `    official page: ${s.url}`,
+    v?.applicationUrl && v.applicationUrl !== s.url ? `    apply at: ${v.applicationUrl}` : null,
+    ...(v?.evidence ?? []).slice(0, 3).map((x) => `    evidence (${x.field}): "${x.quote}"`),
+    v?.flags?.length ? `    flags: ${v.flags.join(", ")}` : null,
+  ];
+  return lines.filter(Boolean).join("\n");
+};
+console.log(`\n=== Recommendations (${last?.recommendations?.length ?? 0}) ===`);
+for (const r of last?.recommendations ?? []) console.log(describe(r));
 console.log(`\n=== Browse only: real, deadline not confirmed (${last?.browse?.length ?? 0}) ===`);
-for (const r of last?.browse ?? []) console.log(`- ${r.scholarship.name} | ${r.scholarship.url}`);
+for (const r of last?.browse ?? []) console.log(describe(r));
 if (report) {
   console.log("\n=== Report ===");
   console.log(JSON.stringify({ counts: report.counts, rejections: report.rejections, usage: report.usage, stopped: report.stopped, errors: report.errors }, null, 2));
@@ -109,4 +133,8 @@ if (report) {
   const file = `.data/research-report-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
   writeFileSync(file, JSON.stringify(report, null, 2));
   console.log(`\nFull report written to ${file} (gitignored).`);
+  const u = report.usage;
+  console.log(`\nCost (computed from API-reported usage at list prices): $${u.costUSD.toFixed(4)} | ${u.calls} API calls | ${u.searches} searches | ${u.fetches} page fetches | ${u.inputTokens} input / ${u.outputTokens} output tokens`);
+  console.log(`Reuse: ${report.counts.topicsReused} topics reused, ${report.counts.reusedFromCatalog} pages reused from the catalog, ${report.counts.pagesFetched} pages fetched fresh`);
+  console.log("Compare with the Usage page in the Claude Console for the billed amount.");
 }
