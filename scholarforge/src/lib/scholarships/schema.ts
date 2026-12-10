@@ -114,6 +114,8 @@ export const verificationSchema = z.object({
   foundBy: z.string().max(40).optional(),
   /** Set when the founder reviewed and approved the record. */
   reviewedAt: z.string().max(40).optional(),
+  /** When the program first entered the shared catalog; kept across re-verification. */
+  firstVerifiedAt: z.string().max(40).optional(),
 });
 export type Verification = z.infer<typeof verificationSchema>;
 

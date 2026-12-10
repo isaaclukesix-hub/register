@@ -20,7 +20,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
+import { readAiLimits } from "@/lib/ai/spend";
 import { estimateCallUSD, type ResearchBudget } from "./budget";
+
+/** Per-request output cap: the call's own need, never above AI_MAX_OUTPUT_TOKENS. */
+const cap = (n: number) => Math.min(n, readAiLimits().maxOutputTokens);
 import type { ResearchConfig } from "./config";
 import { briefText, type ResearchBrief, type ResearchTask } from "./planner";
 import { checkPublicUrl, hostOf, isDirectory, baseDomain } from "./sources";
@@ -148,7 +152,7 @@ export async function discoverLeads(
       response = await client.messages.create(
         {
           model: cfg.researchModel,
-          max_tokens: 2_500,
+          max_tokens: cap(2_500),
           system: SEARCH_SYSTEM,
           messages,
           tools: [webSearchTool(cfg, searches, brief.state)],
@@ -313,7 +317,7 @@ export async function extractPrograms(
     const response = await client.messages.parse(
       {
         model: cfg.extractionModel,
-        max_tokens: 4_000,
+        max_tokens: cap(4_000),
         system: EXTRACT_SYSTEM,
         messages: [{ role: "user", content: prompt }],
         output_config: { format: zodOutputFormat(extractionSchema) },

@@ -3,7 +3,8 @@
  * the environment with a conservative default, so an unconfigured deployment
  * never spends money: live research is OFF unless SCHOLARSHIP_RESEARCH_ENABLED
  * is "true" and ANTHROPIC_API_KEY is set, and even then only the founder can
- * run it unless SCHOLARSHIP_RESEARCH_PUBLIC is "true".
+ * run it unless SCHOLARSHIP_RESEARCH_PUBLIC is "true". The daily and monthly
+ * money limits shared by every AI feature live in src/lib/ai/spend.ts.
  */
 import { z } from "zod";
 
@@ -34,20 +35,23 @@ const envSchema = z.object({
   RESEARCH_EXTRACTION_MODEL: str("claude-haiku-5-5"),
   RESEARCH_DYNAMIC_FILTERING: flag(false),
 
-  RESEARCH_STANDARD_MAX_SEARCHES: num(6, 0, 50),
-  RESEARCH_STANDARD_MAX_FETCHES: num(10, 0, 60),
-  RESEARCH_STANDARD_MAX_TOKENS: num(400_000, 10_000, 5_000_000),
-  RESEARCH_STANDARD_MAX_COST_USD: num(0.6, 0, 20),
+  RESEARCH_STANDARD_MAX_SEARCHES: num(5, 0, 50),
+  RESEARCH_STANDARD_MAX_FETCHES: num(8, 0, 60),
+  RESEARCH_STANDARD_MAX_TOKENS: num(300_000, 10_000, 5_000_000),
+  RESEARCH_STANDARD_MAX_COST_USD: num(0.4, 0, 20),
   RESEARCH_STANDARD_TIMEOUT_SECONDS: num(150, 10, 900),
 
-  RESEARCH_DEEP_MAX_SEARCHES: num(24, 0, 200),
-  RESEARCH_DEEP_MAX_FETCHES: num(40, 0, 300),
-  RESEARCH_DEEP_MAX_TOKENS: num(2_000_000, 10_000, 20_000_000),
-  RESEARCH_DEEP_MAX_COST_USD: num(3, 0, 100),
+  RESEARCH_DEEP_MAX_SEARCHES: num(16, 0, 200),
+  RESEARCH_DEEP_MAX_FETCHES: num(30, 0, 300),
+  RESEARCH_DEEP_MAX_TOKENS: num(1_200_000, 10_000, 20_000_000),
+  RESEARCH_DEEP_MAX_COST_USD: num(1.5, 0, 100),
   RESEARCH_DEEP_TIMEOUT_SECONDS: num(600, 10, 1800),
 
-  RESEARCH_DAILY_COST_LIMIT_USD: num(10, 0, 10_000),
   RESEARCH_SESSIONS_PER_HOUR: num(3, 0, 100),
+  RESEARCH_SESSIONS_PER_USER_PER_DAY: num(2, 0, 100),
+  RESEARCH_GLOBAL_SESSIONS_PER_DAY: num(20, 0, 10_000),
+  RESEARCH_COVERAGE_DAYS: num(30, 0, 365),
+  RESEARCH_SKIP_WHEN_MATCHES: num(25, 0, 1_000),
   RESEARCH_CONCURRENCY: num(3, 1, 8),
   RESEARCH_REVERIFY_DAYS: num(45, 1, 365),
   RESEARCH_STORE_UNVERIFIED: flag(false),
@@ -73,8 +77,15 @@ export interface ResearchConfig {
   extractionModel: string;
   dynamicFiltering: boolean;
   modes: Record<ResearchMode, ModeLimits>;
-  dailyCostLimitUSD: number;
   sessionsPerHour: number;
+  /** Live research sessions one visitor may start per day. */
+  sessionsPerUserPerDay: number;
+  /** Live research sessions the whole site may start per day. */
+  globalSessionsPerDay: number;
+  /** A topic researched within this many days is not searched again. 0 turns reuse off. */
+  coverageDays: number;
+  /** Skip standard live research when the catalog already gives this many current matches. 0 never skips. */
+  skipWhenMatches: number;
   concurrency: number;
   reverifyDays: number;
   storeUnverified: boolean;
@@ -110,8 +121,11 @@ export function readResearchConfig(env: Record<string, string | undefined> = pro
         timeoutMs: e.RESEARCH_DEEP_TIMEOUT_SECONDS * 1000,
       },
     },
-    dailyCostLimitUSD: e.RESEARCH_DAILY_COST_LIMIT_USD,
     sessionsPerHour: e.RESEARCH_SESSIONS_PER_HOUR,
+    sessionsPerUserPerDay: e.RESEARCH_SESSIONS_PER_USER_PER_DAY,
+    globalSessionsPerDay: e.RESEARCH_GLOBAL_SESSIONS_PER_DAY,
+    coverageDays: e.RESEARCH_COVERAGE_DAYS,
+    skipWhenMatches: e.RESEARCH_SKIP_WHEN_MATCHES,
     concurrency: e.RESEARCH_CONCURRENCY,
     reverifyDays: e.RESEARCH_REVERIFY_DAYS,
     storeUnverified: e.RESEARCH_STORE_UNVERIFIED,

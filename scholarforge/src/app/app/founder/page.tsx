@@ -16,6 +16,7 @@ import { deadlineState } from "@/lib/scholarships/freshness";
 import { dedupe as dedupeScholarships } from "@/lib/scholarships/dedupe";
 import { CURATED_KEY } from "@/components/discover/use-discovery";
 import { FEEDBACK_KEY } from "@/components/discover/discover-experience";
+import { FounderMetrics } from "@/components/app/founder-metrics";
 import { FounderResearch } from "@/components/app/founder-research";
 
 const LABEL_TEXT: Record<FeedbackLabel, string> = {
@@ -93,8 +94,10 @@ function FounderTools() {
           actions={<ButtonLink href="/discover" variant="dark" size="sm">Run discovery</ButtonLink>}
         />
 
+        <FounderMetrics />
+
         <section className="mb-10">
-          <SectionTitle>Match feedback</SectionTitle>
+          <SectionTitle>Your match feedback</SectionTitle>
           <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-3 lg:grid-cols-9">
             {FEEDBACK_LABELS.map((l) => (
               <div key={l} className="bg-white px-3 py-3">

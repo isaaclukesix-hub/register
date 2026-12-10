@@ -100,11 +100,13 @@ function Card({ children, className }: { children: React.ReactNode; className?: 
 function Q({ children }: { children: React.ReactNode }) {
   return <p className="mb-4 font-display text-[24px] leading-tight tracking-[-0.01em] text-navy sm:text-[28px]">{children}</p>;
 }
-function Appear({ children, delay }: { children: React.ReactNode; delay: number }) {
+function Appear({ children, delay, as = "div", className }: { children: React.ReactNode; delay: number; as?: "div" | "li"; className?: string }) {
+  // Rendered as the list item itself inside lists, so list semantics stay valid for assistive tech.
+  const Tag = as === "li" ? motion.li : motion.div;
   return (
-    <motion.div initial={{ opacity: 0, y: travel.sm }} animate={{ opacity: 1, y: 0 }} transition={{ duration: duration.standard, delay, ease: ease.out }}>
+    <Tag className={className} initial={{ opacity: 0, y: travel.sm }} animate={{ opacity: 1, y: 0 }} transition={{ duration: duration.standard, delay, ease: ease.out }}>
       {children}
-    </motion.div>
+    </Tag>
   );
 }
 
@@ -202,14 +204,14 @@ function Scene({ id }: { id: StepId }) {
             </div>
             <p className="mt-4 text-[12px] font-medium text-ink">Why it matches</p>
             <ul className="mt-1.5 space-y-1 text-[12.5px] text-ink/75">
-              <Appear delay={0.1}><li>You founded a finance club → entrepreneurship, leadership</li></Appear>
-              <Appear delay={0.25}><li>Tutoring → community education</li></Appear>
+              <Appear as="li" delay={0.1}>You founded a finance club → entrepreneurship, leadership</Appear>
+              <Appear as="li" delay={0.25}>Tutoring → community education</Appear>
             </ul>
             <p className="mt-4 text-[12px] font-medium text-ink">Eligibility</p>
             <ul className="mt-1.5 space-y-1 text-[12.5px]">
-              <Appear delay={0.4}><li className="flex items-center gap-2 text-ink/75"><CircleCheck className="size-3.5 text-emerald-600" /> Class of 2027</li></Appear>
-              <Appear delay={0.5}><li className="flex items-center gap-2 text-ink/75"><CircleCheck className="size-3.5 text-emerald-600" /> GPA 3.0 or higher</li></Appear>
-              <Appear delay={0.6}><li className="flex items-center gap-2 text-ink/75"><CircleHelp className="size-3.5 text-amber-600" /> Ohio residency: confirm on the official page</li></Appear>
+              <Appear as="li" delay={0.4} className="flex items-center gap-2 text-ink/75"><CircleCheck className="size-3.5 text-emerald-600" /> Class of 2027</Appear>
+              <Appear as="li" delay={0.5} className="flex items-center gap-2 text-ink/75"><CircleCheck className="size-3.5 text-emerald-600" /> GPA 3.0 or higher</Appear>
+              <Appear as="li" delay={0.6} className="flex items-center gap-2 text-ink/75"><CircleHelp className="size-3.5 text-amber-600" /> Ohio residency: confirm on the official page</Appear>
             </ul>
           </Card>
           <p className="mt-3 text-[12px] text-slate">Fit describes how well it matches you, not your odds of winning.</p>

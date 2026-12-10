@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/analytics/track";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -57,6 +58,7 @@ export default function ScholarshipsPage() {
     if (existing) return router.replace(`/app/scholarships/${existing.id}`);
     if (!can("application_workspace")) return toast({ kind: "error", title: "Application workspaces are a premium tool", description: "Discovery and saving stay free." });
     const app = newApplication(s, uid());
+    track("application_started");
     updateDiscovery((cur) => ({ ...cur, applications: [...cur.applications, app] }));
     log(`Started an application for ${s.name}`, `/app/scholarships/${app.id}`);
     router.replace(`/app/scholarships/${app.id}`);

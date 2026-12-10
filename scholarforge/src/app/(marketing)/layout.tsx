@@ -1,5 +1,6 @@
 import { MarketingNav } from "@/components/marketing/nav";
 import { MarketingFooter } from "@/components/marketing/footer";
+import { TrackVisit } from "@/components/analytics/track-visit";
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -10,6 +11,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
       <MarketingNav />
       <main id="main">{children}</main>
       <MarketingFooter />
+      <TrackVisit />
     </>
   );
 }

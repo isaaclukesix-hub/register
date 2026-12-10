@@ -54,6 +54,9 @@ items below need review by qualified counsel before launch.
     providers may record request metadata. Activity descriptions go to Anthropic only when an API key
     is configured. Optional questions (financial need, first-generation status) are sensitive:
     confirm the Privacy Policy describes them, and do not add analytics that capture answers.
+    The built-in funnel counts (`/api/events`) store only daily totals per event and coarse traffic
+    source, with no identifiers, cookies or IP addresses, and honor Do Not Track and Global Privacy
+    Control. Mention them in the Privacy Policy before launch.
 11. **Scholarship data.** Listings must come from official sources and respect each site's terms.
     Do not scrape sites that prohibit it; prefer provider agreements or official feeds. Re-verify
     records on a schedule and remove ones that cannot be confirmed.

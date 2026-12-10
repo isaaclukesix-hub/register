@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { CITIZENSHIP, GRADE_LEVELS, REQUIREMENT_KINDS, scholarshipSchema } from "@/lib/scholarships/schema";
 import { CONCEPTS } from "@/lib/scholarships/concepts";
-import { aiConfigured, RefusedError, structuredCall } from "@/lib/ai/structured";
+import { aiConfigured, BudgetError, RefusedError, structuredCall } from "@/lib/ai/structured";
 import { isFounder } from "@/lib/server/founder";
 import { limit, tooMany } from "@/lib/server/rate-limit";
 
@@ -52,7 +52,7 @@ export async function POST(req: Request) {
   if (!body.success) return NextResponse.json({ error: "Give the official https URL and paste the page text." }, { status: 400 });
 
   try {
-    const d = await structuredCall<z.infer<typeof draftSchema>>(SYSTEM, `Official URL: ${body.data.url}\n<page_text>\n${body.data.pageText}\n</page_text>`, draftSchema);
+    const d = await structuredCall<z.infer<typeof draftSchema>>(SYSTEM, `Official URL: ${body.data.url}\n<page_text>\n${body.data.pageText}\n</page_text>`, draftSchema, { kind: "curation", founder: true });
     const today = new Date().toISOString().slice(0, 10);
     const record = scholarshipSchema.safeParse({
       id: `cur-${Date.now().toString(36)}`,
@@ -71,6 +71,7 @@ export async function POST(req: Request) {
     if (!record.success) return NextResponse.json({ error: "The extracted record didn't pass validation. Fill the form by hand.", issues: record.error.issues.slice(0, 5) }, { status: 422 });
     return NextResponse.json({ record: record.data, note: "Review every field against the official page before saving." });
   } catch (e) {
+    if (e instanceof BudgetError) return NextResponse.json({ error: `${e.message} Fill the form by hand.` }, { status: 429 });
     if (e instanceof RefusedError) return NextResponse.json({ error: "The assistant declined this text." }, { status: 422 });
     console.error("Record extraction failed", e);
     return NextResponse.json({ error: "Extraction failed. Try again or fill the form by hand." }, { status: 502 });

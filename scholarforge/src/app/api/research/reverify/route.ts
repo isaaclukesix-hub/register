@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { DENY_TEXT, getSpendGuard } from "@/lib/ai/spend";
 import { createResearchClient } from "@/lib/research/anthropic";
 import { readResearchConfig } from "@/lib/research/config";
 import { reverifyCatalog } from "@/lib/research/reverify";
@@ -20,7 +21,7 @@ function cronAuthorized(req: Request): boolean {
 /**
  * Re-checks catalog records that are stale, near their deadline or possibly
  * broken. Founder-only, or a scheduler holding CRON_SECRET. Uses the standard
- * mode's limits and the daily spending cutoff.
+ * mode's limits inside the AI spend guard.
  */
 async function run(req: Request) {
   if (!cronAuthorized(req) && !(await isFounder())) return Response.json({ error: "Not found" }, { status: 404 });
@@ -28,8 +29,20 @@ async function run(req: Request) {
   if (!rl.ok) return tooMany(rl.retryAfter);
   const cfg = readResearchConfig();
   if (!cfg.enabled || !cfg.apiKeyPresent || cfg.emergencyStop) return Response.json({ error: "Live research is not enabled on this server." }, { status: 409 });
-  const result = await reverifyCatalog(createResearchClient(), cfg, getCatalogStore(cfg.catalogFile), req.signal);
-  return Response.json(result);
+  const guard = await getSpendGuard();
+  const lim = cfg.modes.standard;
+  const r = await guard.reserve("reverify", lim.maxCostUSD, { minUSD: 0.02, calls: lim.maxFetches * 2 });
+  if (!r.ok) return Response.json({ error: `${DENY_TEXT[r.reason]} Re-verification was not started.` }, { status: 429 });
+  let costUSD = 0;
+  let calls = 0;
+  try {
+    const result = await reverifyCatalog(createResearchClient(), { ...cfg, modes: { ...cfg.modes, standard: { ...lim, maxCostUSD: r.usd } } }, getCatalogStore(cfg.catalogFile), req.signal);
+    costUSD = result.costUSD;
+    calls = result.calls;
+    return Response.json(result);
+  } finally {
+    await guard.settle(r, "reverify", { costUSD, calls, founder: true });
+  }
 }
 
 export const POST = run;

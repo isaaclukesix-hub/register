@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/analytics/track";
 import Link from "next/link";
 import { use, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -86,9 +87,9 @@ export default function ApplicationPage({ params }: { params: Promise<{ id: stri
                 {nextStatuses.map((st) => <option key={st} value={st}>{STATUS_TEXT[st]}</option>)}
               </Select>
             </label>
-            <ButtonLink href={s.url} target="_blank" rel="noopener noreferrer" variant="secondary" size="sm"><ExternalLink /> Official page</ButtonLink>
+            <ButtonLink href={s.url} target="_blank" rel="noopener noreferrer" onClick={() => track("official_link_opened")} variant="secondary" size="sm"><ExternalLink /> Official page</ButtonLink>
             {s.verification?.applicationUrl && s.verification.applicationUrl !== s.url ? (
-              <ButtonLink href={s.verification.applicationUrl} target="_blank" rel="noopener noreferrer" variant="secondary" size="sm"><ExternalLink /> Where to apply</ButtonLink>
+              <ButtonLink href={s.verification.applicationUrl} target="_blank" rel="noopener noreferrer" onClick={() => track("official_link_opened")} variant="secondary" size="sm"><ExternalLink /> Where to apply</ButtonLink>
             ) : null}
             <IconButton label="Remove application" size="sm" onClick={() => setConfirmRemove(true)}><Trash2 /></IconButton>
           </div>

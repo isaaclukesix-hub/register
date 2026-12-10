@@ -1,4 +1,4 @@
-import { dailySpendUSD } from "@/lib/research/budget";
+import { getSpendGuard } from "@/lib/ai/spend";
 import { readResearchConfig, researchAccess } from "@/lib/research/config";
 import { getCatalogStore } from "@/lib/research/store";
 import { isFounder } from "@/lib/server/founder";
@@ -11,7 +11,7 @@ export async function GET() {
   if (!(await isFounder())) return Response.json({ error: "Not found" }, { status: 404 });
   const cfg = readResearchConfig();
   const store = getCatalogStore(cfg.catalogFile);
-  const [records, spent] = await Promise.all([store.list().catch(() => []), store.spentTodayUSD().catch(() => 0)]);
+  const [records, spend] = await Promise.all([store.list().catch(() => []), getSpendGuard().then((g) => g.status())]);
   return Response.json({
     enabled: cfg.enabled,
     apiKeyPresent: cfg.apiKeyPresent,
@@ -21,8 +21,22 @@ export async function GET() {
     researchModel: cfg.researchModel,
     extractionModel: cfg.extractionModel,
     modes: cfg.modes,
-    dailyCostLimitUSD: cfg.dailyCostLimitUSD,
-    spentTodayUSD: Math.round(Math.max(spent, dailySpendUSD()) * 10_000) / 10_000,
+    spend: {
+      todayUSD: spend.todayUSD,
+      monthUSD: spend.monthUSD,
+      inflightUSD: spend.inflightUSD,
+      remainingUSD: spend.remainingUSD,
+      todayCalls: spend.todayCalls,
+      monthCalls: spend.monthCalls,
+      dailyBudgetUSD: spend.limits.dailyBudgetUSD,
+      monthlyBudgetUSD: spend.limits.monthlyBudgetUSD,
+      maxRequestsPerDay: spend.limits.maxRequestsPerDay,
+      emergencyStop: spend.limits.emergencyStop,
+    },
+    coverageDays: cfg.coverageDays,
+    skipWhenMatches: cfg.skipWhenMatches,
+    sessionsPerUserPerDay: cfg.sessionsPerUserPerDay,
+    globalSessionsPerDay: cfg.globalSessionsPerDay,
     reverifyDays: cfg.reverifyDays,
     store: store.kind,
     catalogSize: records.length,

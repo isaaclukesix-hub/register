@@ -1,13 +1,13 @@
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type Anthropic from "@anthropic-ai/sdk";
 import { rankScholarships } from "@/lib/scholarships/ranking";
 import { readiness, newApplication } from "@/lib/scholarships/checklist";
 import type { DiscoveryEvent } from "@/lib/scholarships/providers";
 import { discoverLeads, fetchOfficialPage, lastJsonObject, type ResearchClient } from "./anthropic";
-import { ResearchBudget, dailySpendUSD, resetDailyLedger } from "./budget";
+import { ResearchBudget } from "./budget";
 import { readResearchConfig, researchAccess, type ResearchConfig } from "./config";
 import { runResearch } from "./engine";
 import { normalizeForMatch, quoteOnPage, quoteSupportsAmount, quoteSupportsDate } from "./evidence";
@@ -21,8 +21,6 @@ import { PAGE_TEXT, PAGE_URL, TODAY, extraction, fictionalProfile, program, upco
 const cfg = (over: Record<string, string> = {}): ResearchConfig =>
   readResearchConfig({ SCHOLARSHIP_RESEARCH_ENABLED: "true", ANTHROPIC_API_KEY: "test-key-not-real", ...over });
 const ctx = { officialUrl: PAGE_URL, pageText: PAGE_TEXT, retrievedAt: "2026-12-10T12:00:00Z", targetYear: "2027-2028", today: TODAY };
-
-beforeEach(() => resetDailyLedger());
 
 describe("config and access", () => {
   it("is off with conservative defaults when nothing is set", () => {
@@ -42,7 +40,7 @@ describe("config and access", () => {
   });
   it("falls back to defaults when a limit is malformed or out of range", () => {
     const c = cfg({ RESEARCH_STANDARD_MAX_COST_USD: "9999999" });
-    expect(c.modes.standard.maxCostUSD).toBe(0.6);
+    expect(c.modes.standard.maxCostUSD).toBe(0.4);
   });
 });
 
@@ -200,26 +198,18 @@ describe("ranking with verification", () => {
 describe("budget and spending limits", () => {
   const limits = { maxSearches: 2, maxFetches: 1, maxTokens: 50_000, maxCostUSD: 0.05, timeoutMs: 1000 };
   it("refuses calls past the search, fetch, cost and token limits", () => {
-    const b = new ResearchBudget(limits, 10);
+    const b = new ResearchBudget(limits);
     expect(b.allow(0.01, 1000, "search")).toBe(true);
     b.record("claude-sonnet-5-5", { input_tokens: 1000, output_tokens: 100, server_tool_use: { web_search_requests: 2 } });
     expect(b.costUSD).toBeCloseTo(0.002 + 0.001 + 0.02, 6);
     expect(b.allow(0.001, 10, "search")).toBe(false);
     expect(b.stopped).toBe("budget_searches");
-    const c = new ResearchBudget(limits, 10);
+    const c = new ResearchBudget(limits);
     expect(c.allow(0.06, 10, "extract")).toBe(false);
     expect(c.stopped).toBe("budget_cost");
   });
-  it("enforces the daily emergency cutoff across sessions", () => {
-    const a = new ResearchBudget({ ...limits, maxCostUSD: 5 }, 0.03);
-    a.record("claude-sonnet-5-5", { input_tokens: 0, output_tokens: 0, server_tool_use: { web_search_requests: 2 } });
-    expect(dailySpendUSD()).toBeCloseTo(0.02, 6);
-    const b = new ResearchBudget({ ...limits, maxCostUSD: 5 }, 0.03);
-    expect(b.allow(0.02, 10, "search")).toBe(false);
-    expect(b.stopped).toBe("daily_limit");
-  });
   it("prices unknown models conservatively", () => {
-    const b = new ResearchBudget({ ...limits, maxCostUSD: 100 }, 100);
+    const b = new ResearchBudget({ ...limits, maxCostUSD: 100 });
     b.record("some-future-model", { input_tokens: 1_000_000, output_tokens: 0 });
     expect(b.costUSD).toBeGreaterThanOrEqual(4);
   });
@@ -276,7 +266,7 @@ describe("Anthropic provider (mocked)", () => {
 
   it("sends the documented web search tool config with only the minimal brief", async () => {
     const { client, calls } = mockClient();
-    const b = new ResearchBudget(cfg().modes.standard, 10);
+    const b = new ResearchBudget(cfg().modes.standard);
     const out = await discoverLeads(client, cfg(), task, brief, b, new AbortController().signal);
     const tool = (calls[0].params.tools as Block[])[0];
     expect(tool).toMatchObject({ type: "web_search_20260209", name: "web_search", max_uses: 1, allowed_callers: ["direct"], user_location: { type: "approximate", country: "US", region: "Texas" } });
@@ -296,17 +286,17 @@ describe("Anthropic provider (mocked)", () => {
           ? msg([{ type: "web_search_tool_result", tool_use_id: "s", content: { type: "web_search_tool_result_error", error_code: "too_many_requests" } }], "pause_turn")
           : msg([{ type: "text", text: '{"candidates":[]}' }]),
     });
-    const out = await discoverLeads(client, cfg(), task, brief, new ResearchBudget(cfg().modes.standard, 10), new AbortController().signal);
+    const out = await discoverLeads(client, cfg(), task, brief, new ResearchBudget(cfg().modes.standard), new AbortController().signal);
     expect(n).toBe(2);
     expect(out.errors).toContain("too_many_requests");
   });
   it("keeps fetched page text exactly as the tool returned it, and surfaces fetch errors", async () => {
     const { client, calls } = mockClient();
-    const page = await fetchOfficialPage(client, cfg(), PAGE_URL, new ResearchBudget(cfg().modes.standard, 10), new AbortController().signal);
+    const page = await fetchOfficialPage(client, cfg(), PAGE_URL, new ResearchBudget(cfg().modes.standard), new AbortController().signal);
     expect(page).toMatchObject({ url: PAGE_URL, text: PAGE_TEXT, kind: "text" });
     expect((calls[0].params.tools as Block[])[0]).toMatchObject({ type: "web_fetch_20260309", name: "web_fetch", allowed_callers: ["direct"], max_uses: 1 });
     const failing = mockClient({ fetchFail: true });
-    expect(await fetchOfficialPage(failing.client, cfg(), PAGE_URL, new ResearchBudget(cfg().modes.standard, 10), new AbortController().signal)).toEqual({ error: "url_not_accessible" });
+    expect(await fetchOfficialPage(failing.client, cfg(), PAGE_URL, new ResearchBudget(cfg().modes.standard), new AbortController().signal)).toEqual({ error: "url_not_accessible" });
   });
   it("parses the last JSON object from model text", () => {
     expect(lastJsonObject('notes {"a":1} then ```json\n{"b":2}\n```')).toEqual({ b: 2 });
@@ -315,10 +305,11 @@ describe("Anthropic provider (mocked)", () => {
 });
 
 describe("research engine (mocked provider)", () => {
-  const run = async (o: { client: ResearchClient; signal?: AbortSignal; config?: ResearchConfig; store?: MemoryCatalogStore }) => {
+  const run = async (o: { client: ResearchClient; signal?: AbortSignal; config?: ResearchConfig; store?: MemoryCatalogStore; profile?: typeof fictionalProfile; fresh?: boolean }) => {
     const events: DiscoveryEvent[] = [];
     const report = await runResearch({
-      profile: fictionalProfile,
+      profile: o.profile ?? fictionalProfile,
+      fresh: o.fresh,
       mode: "standard",
       cfg: o.config ?? cfg(),
       client: o.client,
@@ -359,11 +350,62 @@ describe("research engine (mocked provider)", () => {
 
   it("reuses recently verified catalog pages instead of fetching them again", async () => {
     const store = new MemoryCatalogStore();
-    await run({ client: mockClient().client, store });
+    const noTopicReuse = cfg({ RESEARCH_COVERAGE_DAYS: "0" });
+    await run({ client: mockClient().client, store, config: noTopicReuse });
     const second = mockClient();
-    const { report } = await run({ client: second.client, store });
+    const { report } = await run({ client: second.client, store, config: noTopicReuse });
     expect(second.calls.filter((c) => c.kind === "fetch")).toHaveLength(0);
     expect(report.counts.reusedFromCatalog).toBe(1);
+  });
+
+  it("does not pay to search a topic again while its results are fresh, and spends the budget on new topics", async () => {
+    const store = new MemoryCatalogStore();
+    const first = await run({ client: mockClient().client, store });
+    const searched = first.report.tasks.filter((t) => t.status === "done").length;
+    expect(searched).toBeGreaterThan(0);
+
+    // Same student profile again: topics already searched are reused, and the freed budget goes to topics not yet covered.
+    const seen = new Set(first.report.tasks.filter((t) => t.status === "done").map((t) => t.id));
+    const second = mockClient();
+    const again = await run({ client: second.client, store });
+    expect(again.report.counts.topicsReused).toBe(searched);
+    expect(again.events.some((e) => e.type === "activity" && e.status === "skipped" && /Researched recently/.test(e.detail ?? ""))).toBe(true);
+    for (const t of again.report.tasks.filter((x) => x.status === "done")) {
+      expect(seen.has(t.id)).toBe(false);
+      seen.add(t.id);
+    }
+    // Repeating it eventually needs no paid searches at all: every topic for this profile is covered.
+    let searches = second.calls.filter((c) => c.kind === "search").length;
+    for (let i = 0; i < 6 && searches > 0; i++) {
+      const next = mockClient();
+      const r = await run({ client: next.client, store });
+      for (const t of r.report.tasks.filter((x) => x.status === "done")) {
+        expect(seen.has(t.id)).toBe(false);
+        seen.add(t.id);
+      }
+      searches = next.calls.filter((c) => c.kind === "search").length;
+    }
+    expect(searches).toBe(0);
+
+    // A student in another state shares the national topics but gets their own state searched.
+    const third = mockClient();
+    const other = await run({ client: third.client, store, profile: { ...fictionalProfile, state: "OH" } });
+    const doneIds = other.report.tasks.filter((t) => t.status === "done").map((t) => t.id);
+    expect(doneIds.some((id) => id.startsWith("state:"))).toBe(true);
+    expect(other.report.counts.topicsReused).toBeGreaterThan(0);
+
+    // Founder testing can force fresh searches.
+    const forced = mockClient();
+    await run({ client: forced.client, store, fresh: true });
+    expect(forced.calls.filter((c) => c.kind === "search").length).toBeGreaterThan(0);
+  });
+
+  it("stores coverage by topic, never by student", async () => {
+    const store = new MemoryCatalogStore();
+    await run({ client: mockClient().client, store });
+    const dump = JSON.stringify([...(store as unknown as { coverage: Map<string, unknown> }).coverage.values()]);
+    expect(dump).not.toMatch(/@|jordan|Riverbend|Maplewood|Hope Street/i);
+    expect(dump).toMatch(/"key":"[0-9a-f]{32}"/);
   });
 
   it("keeps partial results and stops cleanly when cancelled", async () => {

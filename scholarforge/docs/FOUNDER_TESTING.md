@@ -40,7 +40,8 @@ Saved records are used by discovery on that device. Export them as JSON to propo
 
 Live research has not been run against the real web from the development environment (no API key
 there). This is how to run it yourself, in your own environment. It spends real money, bounded by
-the limits below.
+the AI budget: $10 a month and $2 a day by default (`AI_MONTHLY_BUDGET_USD`, `AI_DAILY_BUDGET_USD`).
+Raise them only deliberately, and keep the Console spend limit at or below what you're willing to pay.
 
 1. In the Claude Console: create an API key, enable web search for the organization (Settings ›
    Privacy or the web search setting), and set a monthly spend limit you're comfortable with.
@@ -57,11 +58,15 @@ the limits below.
    ```
    FOUNDER_ACCESS_CODE=<same code> node scripts/live-research-check.mjs http://localhost:3000
    ```
-   Add `--deep` for a comprehensive session (up to 24 searches, 40 pages, $3 by default), and
+   Add `--deep` for a comprehensive session (up to 16 searches, 30 pages, $1.50 by default),
+   `--fresh` to search topics again that were researched in the last 30 days, and
    `--profile ./.data/me.json` to use your real profile from a file that stays out of git
    (`.data/` is gitignored). The script prints each activity, the verified programs, the browse
    list, rejections and estimated cost, and saves the full report under `.data/`.
-5. Open `/app/founder` › "Last research report" (browser runs) for searches run, sources
+   A second run with the same profile reuses topics already searched (the report's "Topics reused"),
+   so it costs less; that is intended.
+5. Open `/app/founder`: "Operating costs" shows spend against the budget, requests, average cost
+   per session and the share of searches served without live research. "Last research report" (browser runs) for searches run, sources
    consulted, candidates, verified, duplicates, expired and ineligible removed, final
    recommendations and estimated cost. "Research catalog" lists what was stored; approve or remove
    records there, and use "Re-verify due records" to re-check stale ones.

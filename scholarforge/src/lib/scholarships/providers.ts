@@ -93,6 +93,10 @@ export interface ResearchSummary {
   candidates: number;
   stopped: string | null;
   failed: boolean;
+  /** Topics skipped because they were researched recently (their verified results are already included). */
+  topicsReused?: number;
+  /** Topics actually searched this session. */
+  topicsSearched?: number;
 }
 
 export function toResultEvent(

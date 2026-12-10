@@ -42,7 +42,9 @@ export function ResearchStatus({
       : research.status === "done"
         ? confirmed
           ? `Live research confirmed ${confirmed} program${confirmed === 1 ? "" : "s"} on official pages`
-          : "Live research finished without confirming new programs"
+          : research.summary?.topicsReused && !research.summary.topicsSearched
+            ? "Your topics were researched recently, so the verified results already found are included"
+            : "Live research finished without confirming new programs"
         : research.status === "cancelled"
           ? "Research stopped"
           : "Research ran into a problem";

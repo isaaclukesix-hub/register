@@ -1,12 +1,10 @@
 /**
- * Spending controls for one research session, plus a process-wide daily ledger
- * used as an emergency cutoff. Costs are estimates from published prices and
- * the usage the API reports on each response; the hard ceilings are enforced
- * before every call, so a session can never start a call it can't afford.
- *
- * The daily ledger lives in memory per server instance. With several instances
- * the effective ceiling is (instances × limit): set the provider-side monthly
- * spend limit in the Anthropic Console as the final backstop.
+ * Spending controls for one research session. Costs are estimated from
+ * published prices and the usage the API reports on each response; the
+ * session's ceilings are enforced before every call, so a session can never
+ * start a call it can't afford. The session's cost ceiling is the amount the
+ * global spend guard (src/lib/ai/spend.ts) reserved for it, so concurrent
+ * sessions can't overshoot the daily or monthly budget together.
  */
 import { WEB_SEARCH_USD, priceFor, type ModeLimits } from "./config";
 
@@ -20,24 +18,6 @@ export interface UsageLike {
 
 export type StopReason = "budget_cost" | "budget_tokens" | "budget_searches" | "budget_fetches" | "daily_limit" | "timeout" | "cancelled";
 
-const ledger = { day: "", costUSD: 0 };
-function ledgerToday() {
-  const day = new Date().toISOString().slice(0, 10);
-  if (ledger.day !== day) {
-    ledger.day = day;
-    ledger.costUSD = 0;
-  }
-  return ledger;
-}
-export function dailySpendUSD(): number {
-  return ledgerToday().costUSD;
-}
-/** Test hook. */
-export function resetDailyLedger() {
-  ledger.day = "";
-  ledger.costUSD = 0;
-}
-
 export class ResearchBudget {
   searches = 0;
   fetches = 0;
@@ -47,10 +27,7 @@ export class ResearchBudget {
   calls = 0;
   stopped: StopReason | null = null;
 
-  constructor(
-    readonly limits: ModeLimits,
-    readonly dailyLimitUSD: number,
-  ) {}
+  constructor(readonly limits: ModeLimits) {}
 
   get tokens() {
     return this.inputTokens + this.outputTokens;
@@ -72,7 +49,6 @@ export class ResearchBudget {
     if (kind === "fetch" && this.remainingFetches() <= 0) return this.stop("budget_fetches");
     if (this.costUSD + estimateUSD > this.limits.maxCostUSD) return this.stop("budget_cost");
     if (this.tokens + estimateTokens > this.limits.maxTokens) return this.stop("budget_tokens");
-    if (ledgerToday().costUSD + estimateUSD > this.dailyLimitUSD) return this.stop("daily_limit");
     return true;
   }
 
@@ -98,7 +74,6 @@ export class ResearchBudget {
     this.searches += searches;
     this.fetches += kind === "fetch" ? Math.max(1, fetches) : fetches;
     this.costUSD += cost;
-    ledgerToday().costUSD += cost;
     if (this.costUSD >= this.limits.maxCostUSD) this.stop("budget_cost");
     else if (this.tokens >= this.limits.maxTokens) this.stop("budget_tokens");
     return cost;

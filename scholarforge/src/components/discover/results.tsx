@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/analytics/track";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Bookmark, BookmarkCheck, Columns3, Search, Share2, SlidersHorizontal, X } from "lucide-react";
@@ -84,11 +85,13 @@ export function Results({
     // Privacy-safe: counts and focus areas only, no personal details.
     const areas = [...new Set(recs.flatMap((r) => r.scholarship.focus).filter(isConcept))].slice(0, 3).map((c) => CONCEPTS[c].toLowerCase());
     const text = `ScholarForge found ${recs.length} scholarship${recs.length === 1 ? "" : "s"} that fit my profile${areas.length ? `, including ${areas.join(", ")}` : ""}.`;
-    const url = `${window.location.origin}/discover`;
+    // ?ref=share lets the visit count as a referral (a source bucket only; no one is identified).
+    const url = `${window.location.origin}/discover?ref=share`;
     try {
       if (navigator.share) await navigator.share({ text, url });
       else await navigator.clipboard.writeText(`${text} ${url}`);
       setShared(true);
+      track("share");
     } catch {}
   };
 

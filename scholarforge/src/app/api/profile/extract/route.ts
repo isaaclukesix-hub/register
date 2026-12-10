@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ACTIVITY_CATEGORIES } from "@/lib/scholarships/schema";
 import { extractActivities, extractionSchema } from "@/lib/onboarding/extract";
-import { aiConfigured, RefusedError, structuredCall } from "@/lib/ai/structured";
+import { aiConfigured, BudgetError, RefusedError, structuredCall } from "@/lib/ai/structured";
 import { clientIp, limit, tooMany } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
@@ -25,11 +25,13 @@ export async function POST(req: Request) {
   const rules = extractActivities(body.data.text);
   if (!aiConfigured() || !rl.ok) return rl.ok ? NextResponse.json({ source: "rules", extraction: rules }) : tooMany(rl.retryAfter);
   try {
-    const ai = await structuredCall<unknown>(SYSTEM, `<student_text>\n${body.data.text}\n</student_text>`, extractionSchema);
+    const ai = await structuredCall<unknown>(SYSTEM, `<student_text>\n${body.data.text}\n</student_text>`, extractionSchema, { kind: "profile_extract" });
     const parsed = extractionSchema.safeParse(ai);
     // If the model's output fails validation, use the rule-based draft instead.
     return NextResponse.json(parsed.success ? { source: "ai", extraction: parsed.data } : { source: "rules", extraction: rules });
   } catch (e) {
+    // Over the AI budget: the rule-based reading still works, so the student isn't blocked.
+    if (e instanceof BudgetError) return NextResponse.json({ source: "rules", extraction: rules });
     if (e instanceof RefusedError) return NextResponse.json({ source: "rules", extraction: rules, note: "The assistant declined; showing the basic reading instead." });
     console.error("Extraction failed", e);
     return NextResponse.json({ source: "rules", extraction: rules });

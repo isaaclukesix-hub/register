@@ -11,6 +11,7 @@
  * checked before each call; cancellation and the session timeout stop work
  * between and during calls, and whatever was verified so far is kept.
  */
+import { createHash } from "node:crypto";
 import { dedupe, identity } from "@/lib/scholarships/dedupe";
 import { toResultEvent, type DiscoveryEvent } from "@/lib/scholarships/providers";
 import { rankScholarships, type RankOptions } from "@/lib/scholarships/ranking";
@@ -19,9 +20,9 @@ import { daysUntil } from "@/lib/scholarships/freshness";
 import { discoverLeads, extractPrograms, fetchOfficialPage, ResearchError, type Lead, type ResearchClient } from "./anthropic";
 import { ResearchBudget } from "./budget";
 import type { ResearchConfig, ResearchMode } from "./config";
-import { planResearch, type ResearchTask } from "./planner";
+import { planResearch, type ResearchBrief, type ResearchTask } from "./planner";
 import { classifySource, hostOf, urlKey } from "./sources";
-import type { CatalogStore } from "./store";
+import type { CatalogStore, CoverageEntry } from "./store";
 import { validateExtraction, type RejectReason } from "./validate";
 
 export interface ResearchReport {
@@ -29,11 +30,13 @@ export interface ResearchReport {
   startedAt: string;
   finishedAt: string;
   durationMs: number;
-  tasks: { id: string; label: string; category: string; status: "done" | "failed" | "skipped"; leads: number; error?: string }[];
+  tasks: { id: string; label: string; category: string; status: "done" | "failed" | "skipped" | "reused"; leads: number; error?: string }[];
   searchQueries: string[];
   sourcesConsulted: { url: string; outcome: string }[];
   counts: {
     candidates: number;
+    /** Topics skipped because they were researched recently; their results are already in the catalog. */
+    topicsReused: number;
     reusedFromCatalog: number;
     pagesFetched: number;
     pageFetchFailures: number;
@@ -71,6 +74,18 @@ export interface RunResearchOptions {
   rank?: RankOptions;
   /** Minimum gap between partial result events. */
   partialIntervalMs?: number;
+  /** Search topics again even if they were researched recently (founder testing). */
+  fresh?: boolean;
+}
+
+/**
+ * Identifies a research topic independent of who asked: the category, the
+ * exact goal (university, state, field or theme, and student stage) and the
+ * award year. Two students with the same topic share one search.
+ */
+export function coverageKey(t: ResearchTask, brief: ResearchBrief): string {
+  const raw = `${t.category}|${t.goal.toLowerCase().replace(/\s+/g, " ").trim()}|${brief.academicYear ?? ""}`;
+  return createHash("sha256").update(raw).digest("hex").slice(0, 32);
 }
 
 /** Runs async jobs with a concurrency cap. */
@@ -96,8 +111,36 @@ export async function runResearch(o: RunResearchOptions): Promise<ResearchReport
   const today = o.today ?? new Date();
   const started = Date.now();
   const limits = o.cfg.modes[o.mode];
-  const budget = new ResearchBudget(limits, o.cfg.dailyCostLimitUSD);
-  const plan = planResearch(o.profile, o.mode, limits.maxSearches, today);
+  const budget = new ResearchBudget(limits);
+  // Plan generously, then spend the search budget only on topics that haven't been researched recently.
+  const fullPlan = planResearch(o.profile, o.mode, limits.maxSearches * 4, today);
+  const reuseDays = o.fresh ? 0 : o.cfg.coverageDays;
+  let covered = new Map<string, CoverageEntry>();
+  const keys = new Map(fullPlan.tasks.map((t) => [t.id, coverageKey(t, fullPlan.brief)]));
+  if (reuseDays > 0 && o.store) {
+    try {
+      covered = await o.store.getCoverage([...keys.values()]);
+    } catch {
+      /* without coverage data, research everything planned */
+    }
+  }
+  const isCovered = (t: ResearchTask) => {
+    const c = covered.get(keys.get(t.id)!);
+    return Boolean(c && reuseDays > 0 && Date.now() - Date.parse(c.lastRunAt) <= reuseDays * 86_400_000);
+  };
+  const reusedTasks: ResearchTask[] = [];
+  const planned: ResearchTask[] = [];
+  let left = limits.maxSearches;
+  for (const t of fullPlan.tasks) {
+    if (left <= 0) break;
+    if (isCovered(t)) {
+      reusedTasks.push(t);
+      continue;
+    }
+    planned.push(t);
+    left -= t.searches;
+  }
+  const plan = { brief: fullPlan.brief, tasks: planned };
 
   // One controller for the whole session: client cancellation or the timeout stops it.
   const ctrl = new AbortController();
@@ -122,7 +165,7 @@ export async function runResearch(o: RunResearchOptions): Promise<ResearchReport
     searchQueries: [],
     sourcesConsulted: [],
     counts: {
-      candidates: 0, reusedFromCatalog: 0, pagesFetched: 0, pageFetchFailures: 0, verified: 0, browseOnly: 0, duplicatesRemoved: 0,
+      candidates: 0, topicsReused: reusedTasks.length, reusedFromCatalog: 0, pagesFetched: 0, pageFetchFailures: 0, verified: 0, browseOnly: 0, duplicatesRemoved: 0,
       expiredRemoved: 0, ineligibleRemoved: 0, unverifiable: 0, flagged: 0, notCheckedForBudget: 0, finalRecommendations: 0, finalBrowse: 0,
     },
     rejections: {},
@@ -133,6 +176,11 @@ export async function runResearch(o: RunResearchOptions): Promise<ResearchReport
   };
 
   o.emit({ type: "research_start", mode: o.mode, tasks: plan.tasks.map((t) => ({ id: t.id, label: t.label, category: t.category })) });
+  for (const t of reusedTasks) {
+    report.tasks.push({ id: t.id, label: t.label, category: t.category, status: "reused", leads: 0 });
+    o.emit({ type: "activity", id: t.id, label: t.label, status: "skipped", detail: "Researched recently; its verified results are already included" });
+  }
+  const coverageOut: CoverageEntry[] = [];
 
   // Reuse what earlier sessions verified: skip pages checked recently.
   const known = new Map<string, Scholarship>();
@@ -169,14 +217,14 @@ export async function runResearch(o: RunResearchOptions): Promise<ResearchReport
   // Fetch budget per task, so one broad task can't use every page check.
   const perTask = Math.max(1, Math.ceil(limits.maxFetches / Math.max(1, plan.tasks.length)) + 1);
 
-  const verifyLead = async (lead: Lead) => {
-    if (signal.aborted || budget.stopped) return;
+  const verifyLead = async (lead: Lead): Promise<number> => {
+    if (signal.aborted || budget.stopped) return 0;
     const key = urlKey(lead.url);
-    if (queuedUrls.has(key)) return;
+    if (queuedUrls.has(key)) return 0;
     queuedUrls.add(key);
     if (freshKnown(lead.url)) {
       report.counts.reusedFromCatalog++;
-      return;
+      return 0;
     }
     const host = hostOf(lead.url) ?? lead.url;
     const actId = `verify:${key}`;
@@ -187,13 +235,13 @@ export async function runResearch(o: RunResearchOptions): Promise<ResearchReport
         if (page.error === "budget") {
           report.counts.notCheckedForBudget++;
           o.emit({ type: "activity", id: actId, label: `Checking the official page on ${host}`, status: "skipped", detail: "Research budget reached" });
-          return;
+          return 0;
         }
         report.counts.pageFetchFailures++;
         report.counts.unverifiable++;
         report.sourcesConsulted.push({ url: lead.url, outcome: `fetch failed: ${page.error}` });
         o.emit({ type: "activity", id: actId, label: `Checking the official page on ${host}`, status: "failed", detail: FETCH_ERROR_TEXT[page.error] ?? "page could not be checked" });
-        return;
+        return 0;
       }
       report.counts.pagesFetched++;
       const extraction = await extractPrograms(o.client, o.cfg, page, budget, signal);
@@ -201,7 +249,7 @@ export async function runResearch(o: RunResearchOptions): Promise<ResearchReport
         report.counts.unverifiable++;
         report.sourcesConsulted.push({ url: page.url, outcome: "could not read page" });
         o.emit({ type: "activity", id: actId, label: `Checking the official page on ${host}`, status: "failed", detail: "page could not be read" });
-        return;
+        return 0;
       }
       const v = validateExtraction(extraction, { officialUrl: page.url, pageText: page.text, retrievedAt: page.retrievedAt, targetYear: plan.brief.academicYear, foundBy: lead.category, today });
       for (const r of v.rejected) {
@@ -239,11 +287,13 @@ export async function runResearch(o: RunResearchOptions): Promise<ResearchReport
         // Persist as we go, so cancelled sessions still grow the catalog.
         o.store?.upsert(v.records).catch((e) => report.errors.push(`catalog write: ${(e as Error).message.slice(0, 120)}`));
       }
+      return added;
     } catch (e) {
-      if (e instanceof ResearchError && e.code === "aborted") return;
+      if (e instanceof ResearchError && e.code === "aborted") return 0;
       report.counts.unverifiable++;
       report.errors.push(`verify ${host}: ${(e as Error).message.slice(0, 120)}`);
       o.emit({ type: "activity", id: actId, label: `Checking the official page on ${host}`, status: "failed", detail: "the check failed" });
+      return 0;
     }
   };
 
@@ -272,7 +322,12 @@ export async function runResearch(o: RunResearchOptions): Promise<ResearchReport
         status: "done",
         detail: out.leads.length ? `${out.leads.length} possible program${out.leads.length === 1 ? "" : "s"} to check` : out.errors.length ? "search returned an error" : "no new programs found",
       });
-      for (const lead of leads) await verifyLead(lead);
+      let verifiedHere = 0;
+      for (const lead of leads) verifiedHere += await verifyLead(lead);
+      // Remember the topic only when its search and checks ran to the end, so an interrupted topic is tried again next time.
+      if (!signal.aborted && (!budget.stopped || leads.length === 0)) {
+        coverageOut.push({ key: keys.get(t.id)!, category: t.category, label: t.label, lastRunAt: new Date().toISOString(), leads: out.leads.length, verified: verifiedHere });
+      }
     } catch (e) {
       if (e instanceof ResearchError && e.code === "aborted") {
         report.tasks.push({ id: t.id, label: t.label, category: t.category, status: "skipped", leads: 0 });
@@ -293,6 +348,8 @@ export async function runResearch(o: RunResearchOptions): Promise<ResearchReport
     clearTimeout(timer);
     o.signal.removeEventListener("abort", onAbort);
   }
+
+  if (coverageOut.length) await o.store?.putCoverage(coverageOut).catch((e) => report.errors.push(`coverage write: ${(e as Error).message.slice(0, 120)}`));
 
   // Tasks never started (cancelled, timed out or over budget) are reported as skipped.
   for (const t of plan.tasks) if (!report.tasks.some((x) => x.id === t.id)) report.tasks.push({ id: t.id, label: t.label, category: t.category, status: "skipped", leads: 0 });

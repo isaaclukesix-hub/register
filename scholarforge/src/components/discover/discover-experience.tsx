@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { LogoMark } from "@/components/brand/logo";
 import { hasEnoughForResults } from "@/lib/onboarding/engine";
+import { track } from "@/lib/analytics/track";
 import type { FeedbackLabel } from "@/lib/scholarships/schema";
 import { Questionnaire } from "./questionnaire";
 import { Searching } from "./searching";
@@ -28,6 +29,20 @@ export function DiscoverExperience() {
     } catch {}
   }, []);
 
+  // Privacy-preserving funnel counts (event name and coarse source only).
+  useEffect(() => {
+    const id = window.setTimeout(() => track("visit"), 1500);
+    return () => window.clearTimeout(id);
+  }, []);
+  const started = d.history.length > 0;
+  useEffect(() => {
+    if (started) track("questionnaire_start");
+  }, [started]);
+  const settled = d.search.phase === "done" && !d.search.result.partial ? d.search.result.recommendations.length + (d.search.result.browse?.length ?? 0) : null;
+  useEffect(() => {
+    if (settled !== null) track(settled > 0 ? "results_shown" : "results_zero");
+  }, [settled]);
+
   // Browser Back from results returns to the questions instead of leaving the page.
   useEffect(() => {
     const onPop = () => setView("questions");
@@ -36,6 +51,7 @@ export function DiscoverExperience() {
   }, []);
 
   const finish = () => {
+    track("questionnaire_complete");
     window.history.pushState({ view: "search" }, "", "/discover?results=1");
     setView("search");
     window.scrollTo({ top: 0 });
@@ -45,8 +61,12 @@ export function DiscoverExperience() {
     if (window.location.search.includes("results")) window.history.back();
     else setView("questions");
   };
-  const toggleSave = (id: string) => d.setSaved(d.saved.includes(id) ? d.saved.filter((x) => x !== id) : [...d.saved, id]);
+  const toggleSave = (id: string) => {
+    if (!d.saved.includes(id)) track("scholarship_saved");
+    d.setSaved(d.saved.includes(id) ? d.saved.filter((x) => x !== id) : [...d.saved, id]);
+  };
   const onFeedback = (id: string, l: FeedbackLabel) => {
+    if (!(feedback[id] ?? []).includes(l)) track(`feedback_${l}`);
     setFeedback((f) => {
       const cur = f[id] ?? [];
       const next = { ...f, [id]: cur.includes(l) ? cur.filter((x) => x !== l) : [...cur, l] };

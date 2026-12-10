@@ -5,12 +5,14 @@ import { aiRequestSchema, discoverResultSchema, reviewResultSchema, textResultSc
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getServerUser } from "@/lib/supabase/server";
 import { clientIp, limit, tooMany } from "@/lib/server/rate-limit";
+import { DENY_TEXT, getSpendGuard, guardedCall, readAiLimits, worstCaseUSD } from "@/lib/ai/spend";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
+// Writing assistance uses the mid-priced model by default (ANTHROPIC_MODEL overrides it).
+const MODEL = readAiLimits().writingModel;
 
 const INTEGRITY = `Absolute rules:
 - Never invent or imply facts that are not in the student's text: no new awards, titles, leadership roles, employers, numbers, hours, statistics, grades, results or credentials.
@@ -56,7 +58,7 @@ export async function POST(req: Request) {
   }
   const minute = limit(`ai:m:${who}`, 12, 60_000);
   if (!minute.ok) return tooMany(minute.retryAfter);
-  const day = limit(`ai:d:${who}`, 200, 86_400_000);
+  const day = limit(`ai:d:${who}`, 60, 86_400_000);
   if (!day.ok) return tooMany(day.retryAfter, "You've reached today's assistant limit. Try again tomorrow.");
 
   let body: AiRequest;
@@ -73,7 +75,6 @@ export async function POST(req: Request) {
         client,
         `Review the structure of this ${body.purpose} résumé outline. Suggest missing sections the student might add if they have relevant experience (phrase these as questions, never assume they do), better section order for the purpose, and clarity or consistency issues. Up to 6 items, most useful first.\n\n<outline>\n${body.outline}\n</outline>`,
         reviewResultSchema,
-        MAX_TOKENS,
       );
       return NextResponse.json(result);
     }
@@ -83,12 +84,11 @@ export async function POST(req: Request) {
         client,
         `Write 6 friendly, specific questions that help a high school student remember experiences they may have left off their résumé${body.focus ? `, focused on ${body.focus}` : ""}. Ask about things students commonly forget (informal jobs, family responsibilities, self-directed projects, roles within clubs, summer programs). Do not assume they did any of them.${known}`,
         discoverResultSchema,
-        MAX_TOKENS,
       );
       return NextResponse.json(result);
     }
     const ctx = body.context ? `\nIt appears in: ${body.context}.` : "";
-    const result = await run(client, `${TEXT_INSTRUCTIONS[body.action]}${ctx}\n\n<text>\n${body.text}\n</text>`, textResultSchema, MAX_TOKENS);
+    const result = await run(client, `${TEXT_INSTRUCTIONS[body.action]}${ctx}\n\n<text>\n${body.text}\n</text>`, textResultSchema);
     return NextResponse.json(result);
   } catch (err) {
     return errorResponse(err);
@@ -97,23 +97,27 @@ export async function POST(req: Request) {
 
 class RefusedError extends Error {}
 class TruncatedError extends Error {}
-
-// The model reasons before answering and that reasoning counts toward max_tokens,
-// so leave generous headroom; the structured answers themselves are short.
-const MAX_TOKENS = 8000;
+class BudgetError extends Error {}
 
 /**
- * One structured call. There is deliberately no retry or fallback model: if the
- * model declines (stop_reason "refusal"), the user sees that it declined.
+ * One structured call inside the AI spend guard. There is deliberately no retry
+ * or fallback model: if the model declines (stop_reason "refusal"), the user
+ * sees that it declined. Reasoning counts toward max_tokens, so the cap
+ * (AI_MAX_OUTPUT_TOKENS) leaves headroom above the short structured answers.
  */
-async function run<T>(client: Anthropic, prompt: string, schema: Parameters<typeof zodOutputFormat>[0], maxTokens: number): Promise<T> {
-  const response = await client.messages.parse({
-    model: MODEL,
-    max_tokens: maxTokens,
-    system: SYSTEM,
-    output_config: { effort: "low", format: zodOutputFormat(schema) },
-    messages: [{ role: "user", content: prompt }],
-  });
+async function run<T>(client: Anthropic, prompt: string, schema: Parameters<typeof zodOutputFormat>[0]): Promise<T> {
+  const maxTokens = readAiLimits().maxOutputTokens;
+  const out = await guardedCall(await getSpendGuard(), "assistant", MODEL, worstCaseUSD(MODEL, SYSTEM.length + prompt.length, maxTokens), () =>
+    client.messages.parse({
+      model: MODEL,
+      max_tokens: maxTokens,
+      system: SYSTEM,
+      output_config: { effort: "low", format: zodOutputFormat(schema) },
+      messages: [{ role: "user", content: prompt }],
+    }),
+  );
+  if ("denied" in out) throw new BudgetError(DENY_TEXT[out.denied]);
+  const response = out.response;
   if (response.stop_reason === "refusal") throw new RefusedError();
   if (response.stop_reason === "max_tokens") throw new TruncatedError();
   if (!response.parsed_output) throw new Error("The response could not be parsed.");
@@ -121,6 +125,7 @@ async function run<T>(client: Anthropic, prompt: string, schema: Parameters<type
 }
 
 function errorResponse(err: unknown) {
+  if (err instanceof BudgetError) return NextResponse.json({ error: "budget", message: `${err.message} The editor still works without the assistant.` }, { status: 429 });
   if (err instanceof RefusedError) return NextResponse.json({ error: "refused", message: "The assistant couldn't help with this text. Try rephrasing it." }, { status: 422 });
   if (err instanceof TruncatedError) return NextResponse.json({ error: "truncated", message: "The text was too long to process in one go. Try a shorter selection." }, { status: 502 });
   if (err instanceof Anthropic.AuthenticationError) return NextResponse.json({ error: "not_configured", message: "The server's ANTHROPIC_API_KEY was rejected. Check the key." }, { status: 503 });

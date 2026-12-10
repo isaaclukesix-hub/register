@@ -10,7 +10,9 @@
  * 1. Start the server with your own key (never commit it):
  *      ANTHROPIC_API_KEY=... SCHOLARSHIP_RESEARCH_ENABLED=true FOUNDER_ACCESS_CODE=... npm run build && npm run start
  * 2. Run:
- *      FOUNDER_ACCESS_CODE=... node scripts/live-research-check.mjs http://localhost:3000 [--deep] [--profile ./my-profile.json]
+ *      FOUNDER_ACCESS_CODE=... node scripts/live-research-check.mjs http://localhost:3000 [--deep] [--fresh] [--profile ./my-profile.json]
+ *
+ *   --fresh  search topics again even if they were researched recently (costs more).
  *
  * Without --profile it uses a FICTIONAL sample profile. A real profile file
  * should live outside the repository (or under .data/, which is gitignored).
@@ -21,6 +23,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 const args = process.argv.slice(2);
 const base = (args.find((a) => /^https?:\/\//.test(a)) ?? "http://localhost:3000").replace(/\/$/, "");
 const deep = args.includes("--deep");
+const fresh = args.includes("--fresh");
 const pIdx = args.indexOf("--profile");
 const code = process.env.FOUNDER_ACCESS_CODE;
 if (!code) {
@@ -59,7 +62,7 @@ const started = Date.now();
 const res = await fetch(`${base}/api/scholarships/search`, {
   method: "POST",
   headers: { "Content-Type": "application/json", Cookie: cookie },
-  body: JSON.stringify({ profile, research: { mode: deep ? "deep" : "standard" } }),
+  body: JSON.stringify({ profile, research: { mode: deep ? "deep" : "standard", fresh } }),
 });
 if (!res.ok || !res.body) {
   console.error(`Search failed: ${res.status} ${await res.text()}`);

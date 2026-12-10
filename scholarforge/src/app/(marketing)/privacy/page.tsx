@@ -23,6 +23,12 @@ export default function PrivacyPage() {
         When you ask the assistant to improve text, only that text and its section type are sent to our AI provider. Your name, contact
         details, school and grades are not included. Suggestions are never applied without your approval.
       </p>
+      <h2>Usage counts</h2>
+      <p>
+        To learn whether ScholarForge helps, we count a few steps (a visit, finishing the questions, saving a scholarship) as daily totals,
+        with the kind of site you came from (for example Instagram or a shared link). We store no identifiers, cookies or IP addresses, never
+        your answers, and nothing is counted when your browser sends Do Not Track or Global Privacy Control.
+      </p>
       <h2>Sharing</h2>
       <p>Your documents are never published. We do not sell personal information or use it for advertising.</p>
       <h2>Your controls</h2>

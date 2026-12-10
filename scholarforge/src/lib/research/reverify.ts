@@ -33,6 +33,7 @@ export interface ReverifyResult {
   missing: number;
   skipped: number;
   costUSD: number;
+  calls: number;
 }
 
 export async function reverifyCatalog(
@@ -42,10 +43,10 @@ export async function reverifyCatalog(
   signal: AbortSignal,
   today = new Date(),
 ): Promise<ReverifyResult> {
-  const budget = new ResearchBudget(cfg.modes.standard, cfg.dailyCostLimitUSD);
+  const budget = new ResearchBudget(cfg.modes.standard);
   const all = await store.list();
   const due = all.filter((s) => dueForReverify(s, cfg, today));
-  const out: ReverifyResult = { checked: 0, refreshed: 0, closed: 0, broken: 0, missing: 0, skipped: 0, costUSD: 0 };
+  const out: ReverifyResult = { checked: 0, refreshed: 0, closed: 0, broken: 0, missing: 0, skipped: 0, costUSD: 0, calls: 0 };
   const nowIso = today.toISOString();
   const mark = (s: Scholarship, status: "closed" | "unverified", flag: string): Scholarship => ({
     ...s,
@@ -100,5 +101,6 @@ export async function reverifyCatalog(
     }
   }
   out.costUSD = budget.snapshot().costUSD;
+  out.calls = budget.snapshot().calls;
   return out;
 }

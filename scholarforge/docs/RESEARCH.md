@@ -78,27 +78,44 @@ returns an error, the session stops after the first task, and the UI says resear
 
 ## Cost controls
 
+Catalog first, then targeted research. In order, before any paid call:
+
+1. The verified catalog is searched (free). If it already gives `RESEARCH_SKIP_WHEN_MATCHES`
+   current matches (default 25), standard research doesn't run and the student is told why.
+2. Topics researched within `RESEARCH_COVERAGE_DAYS` (default 30) are not searched again. A topic is
+   a hash of the category, goal (university, state, field or theme, student stage) and award year,
+   never a student. The freed search budget goes to topics not yet covered.
+3. Lead pages verified within `RESEARCH_REVERIFY_DAYS` are reused instead of fetched.
+4. The visitor's and the site's session limits are counted.
+5. The global AI spend guard (`src/lib/ai/spend.ts`) reserves the session's worst-case cost
+   against the daily and monthly budgets, counting other sessions still in flight. The session may
+   spend at most what was reserved; the reservation is released and actual usage recorded when it ends.
+
 | Control | Where | Default |
 | --- | --- | --- |
 | Live research on/off | `SCHOLARSHIP_RESEARCH_ENABLED` | off |
 | Who can run it | `SCHOLARSHIP_RESEARCH_PUBLIC` | founder only |
 | Deep mode | always founder-only | — |
-| Searches / page fetches per session | `RESEARCH_{STANDARD,DEEP}_MAX_{SEARCHES,FETCHES}` | 6 / 10, deep 24 / 40 |
-| Tokens per session | `RESEARCH_*_MAX_TOKENS` | 400K, deep 2M |
-| Dollars per session (estimated) | `RESEARCH_*_MAX_COST_USD` | $0.60, deep $3 |
+| Monthly AI budget (all AI features) | `AI_MONTHLY_BUDGET_USD` | $10 |
+| Daily AI budget | `AI_DAILY_BUDGET_USD` | $2 |
+| AI requests per day, site-wide | `AI_MAX_REQUESTS_PER_DAY` | 400 |
+| Output tokens per request | `AI_MAX_OUTPUT_TOKENS` | 4,000 |
+| Searches / page fetches per session | `RESEARCH_{STANDARD,DEEP}_MAX_{SEARCHES,FETCHES}` | 5 / 8, deep 16 / 30 |
+| Tokens per session | `RESEARCH_*_MAX_TOKENS` | 300K, deep 1.2M |
+| Dollars per session (estimated) | `RESEARCH_*_MAX_COST_USD` | $0.40, deep $1.50 |
 | Time per session | `RESEARCH_*_TIMEOUT_SECONDS` | 150 s, deep 600 s |
-| Sessions per client per hour | `RESEARCH_SESSIONS_PER_HOUR` | 3 |
-| Daily emergency cutoff | `RESEARCH_DAILY_COST_LIMIT_USD` | $10 |
-| Kill switch | `RESEARCH_EMERGENCY_STOP` | off |
+| Sessions per visitor | `RESEARCH_SESSIONS_PER_HOUR`, `RESEARCH_SESSIONS_PER_USER_PER_DAY` | 3 / hour, 2 / day |
+| Sessions per day, site-wide | `RESEARCH_GLOBAL_SESSIONS_PER_DAY` | 20 |
+| Kill switches | `RESEARCH_EMERGENCY_STOP` (research), `AI_EMERGENCY_STOP` (all AI) | off |
 
 Each call's worst-case cost is checked before it starts (`ResearchBudget.allow`), and actual usage
 from `response.usage` (tokens, cache tokens, `server_tool_use.web_search_requests`) is recorded after.
-Prices are in `config.ts › PRICES` (unknown models are priced high). The daily ledger is in memory
-per instance and, with Supabase, also summed from `research_usage` across instances. Set a monthly
-spend limit in the Claude Console as the final backstop. Other measures: search dedupe across tasks
-(each page fetched once per session), catalog reuse across sessions, cheaper model for extraction,
-partial results on timeout or cancellation, and the client's cancel button aborts the request, which
-aborts in-flight API calls.
+Prices are in `config.ts › PRICES` (unknown models are priced high). Usage is persisted (Supabase
+`research_usage`, or the local file store) with the feature that spent it, so monthly totals survive
+restarts and are shared between instances. In-flight reservations are per instance, so set a
+spend limit in the Claude Console as the final backstop. Visitor and site session counters are in
+memory per instance. When a limit is reached, students still get the verified catalog matches and
+every non-AI feature, with an honest note; nothing is generated in place of research.
 
 Malformed limit values fall back to the conservative defaults rather than widening spend.
 

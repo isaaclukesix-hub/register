@@ -1,5 +1,6 @@
 "use client";
 /** Full detail for one recommendation. Used in the results panel and on mobile full-screen. */
+import { track } from "@/lib/analytics/track";
 import { AlertCircle, Check, CircleHelp, ExternalLink, X } from "lucide-react";
 import type { Recommendation } from "@/lib/scholarships/ranking";
 import { awardLabel, checkedLabel, deadlineLabel, flagText, verificationLabel } from "@/lib/scholarships/format";
@@ -157,11 +158,11 @@ export function ScholarshipDetail({
       </div>
 
       <footer className="flex flex-wrap items-center gap-2 border-t border-line px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <a href={s.url} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-4 text-[14px] font-medium text-white">
+        <a href={s.url} target="_blank" rel="noopener noreferrer" onClick={() => track("official_link_opened")} className="inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-4 text-[14px] font-medium text-white">
           Official page <ExternalLink className="size-3.5" />
         </a>
         {s.verification?.applicationUrl && s.verification.applicationUrl !== s.url ? (
-          <a href={s.verification.applicationUrl} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-line px-3 text-[14px] text-ink hover:border-slate-300">
+          <a href={s.verification.applicationUrl} target="_blank" rel="noopener noreferrer" onClick={() => track("official_link_opened")} className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-line px-3 text-[14px] text-ink hover:border-slate-300">
             Application <ExternalLink className="size-3.5" />
           </a>
         ) : null}

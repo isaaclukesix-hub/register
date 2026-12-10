@@ -24,8 +24,9 @@ type Status = {
   researchModel: string;
   extractionModel: string;
   modes: Record<"standard" | "deep", { maxSearches: number; maxFetches: number; maxCostUSD: number; maxTokens: number; timeoutMs: number }>;
-  dailyCostLimitUSD: number;
-  spentTodayUSD: number;
+  spend: { todayUSD: number; monthUSD: number; dailyBudgetUSD: number; monthlyBudgetUSD: number; emergencyStop: boolean };
+  coverageDays: number;
+  skipWhenMatches: number;
   store: string;
   catalogSize: number;
 };
@@ -75,7 +76,7 @@ export function FounderResearch() {
     void load();
   }
 
-  const ready = status?.enabled && status.apiKeyPresent && !status.emergencyStop;
+  const ready = status?.enabled && status.apiKeyPresent && !status.emergencyStop && !status.spend.emergencyStop;
   return (
     <>
       <section className="mb-10">
@@ -83,8 +84,8 @@ export function FounderResearch() {
         {status ? (
           <Panel className="px-4 py-4 text-[13px]">
             <p className={ready ? "font-medium text-emerald-700" : "font-medium text-amber-700"}>
-              {status.emergencyStop
-                ? "Paused by RESEARCH_EMERGENCY_STOP."
+              {status.emergencyStop || status.spend.emergencyStop
+                ? `Paused by ${status.emergencyStop ? "RESEARCH_EMERGENCY_STOP" : "AI_EMERGENCY_STOP"}.`
                 : !status.enabled
                   ? "Off. Set SCHOLARSHIP_RESEARCH_ENABLED=true on the server to turn it on."
                   : !status.apiKeyPresent
@@ -96,10 +97,12 @@ export function FounderResearch() {
             <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 sm:grid-cols-4">
               <Item k="Research model" v={status.researchModel} />
               <Item k="Extraction model" v={status.extractionModel} />
-              <Item k="Spent today (est.)" v={`${usd(status.spentTodayUSD)} of ${usd(status.dailyCostLimitUSD)}`} />
+              <Item k="AI spend (month)" v={`${usd(status.spend.monthUSD)} of ${usd(status.spend.monthlyBudgetUSD)}`} />
               <Item k="Catalog" v={`${status.catalogSize} records (${status.store})`} />
               <Item k="Standard limits" v={`${status.modes.standard.maxSearches} searches, ${status.modes.standard.maxFetches} pages, ${usd(status.modes.standard.maxCostUSD)}`} />
               <Item k="Deep limits" v={`${status.modes.deep.maxSearches} searches, ${status.modes.deep.maxFetches} pages, ${usd(status.modes.deep.maxCostUSD)}`} />
+              <Item k="Topic reuse" v={status.coverageDays ? `${status.coverageDays} days` : "off"} />
+              <Item k="Skip research at" v={status.skipWhenMatches ? `${status.skipWhenMatches}+ catalog matches` : "never"} />
             </dl>
           </Panel>
         ) : (
@@ -173,6 +176,7 @@ function Report({ r }: { r: ResearchReport }) {
     ["Searches run", r.usage.searches],
     ["Pages fetched", c.pagesFetched],
     ["Candidates found", c.candidates],
+    ["Topics reused", c.topicsReused ?? 0],
     ["Reused from catalog", c.reusedFromCatalog],
     ["Verified (recommendable)", c.verified],
     ["Real, deadline unconfirmed", c.browseOnly],
@@ -182,6 +186,7 @@ function Report({ r }: { r: ResearchReport }) {
     ["Could not verify", c.unverifiable],
     ["Not checked (limits)", c.notCheckedForBudget],
     ["Final recommendations", c.finalRecommendations],
+    ["Estimated cost", usd(r.usage.costUSD)],
   ];
   return (
     <Panel className="px-4 py-4 text-[13px]">
@@ -190,7 +195,7 @@ function Report({ r }: { r: ResearchReport }) {
         {r.usage.calls} API calls · {(r.usage.inputTokens / 1000).toFixed(0)}K in / {(r.usage.outputTokens / 1000).toFixed(1)}K out · est. {usd(r.usage.costUSD)}
         {r.stopped ? ` · stopped: ${r.stopped}` : ""}
       </p>
-      <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4 lg:grid-cols-6">
+      <dl className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4 lg:grid-cols-7">
         {rows.map(([k, v]) => (
           <div key={k} className="bg-white px-3 py-2.5">
             <dt className="text-[11.5px] leading-tight text-slate">{k}</dt>

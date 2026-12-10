@@ -85,6 +85,10 @@ select pg_temp.expect_error($$update public.scholarship_catalog set status = 'cl
 select pg_temp.expect_error($$delete from public.scholarship_catalog where id = 'wr-test'$$, 'users cannot delete catalog records');
 select pg_temp.expect_error($$select count(*) from public.research_usage$$, 'users cannot read research usage');
 select pg_temp.expect_error($$insert into public.research_usage (mode) values ('standard')$$, 'users cannot write research usage');
+select pg_temp.expect_error($$select count(*) from public.research_coverage$$, 'users cannot read research coverage');
+select pg_temp.expect_error($$select count(*) from public.funnel_daily$$, 'users cannot read funnel counts');
+select pg_temp.expect_error($$insert into public.funnel_daily (day, event, source, count) values (current_date, 'visit', 'direct', 999)$$, 'users cannot write funnel counts');
+select pg_temp.expect_error($$select public.increment_funnel(current_date, 'visit', 'direct', 1)$$, 'users cannot call increment_funnel');
 
 -- ---------- anonymous ----------
 reset role;
@@ -97,6 +101,9 @@ select pg_temp.expect((select count(*) from public.templates) = 6, 'anon can rea
 select pg_temp.expect((select count(*) from public.scholarship_catalog) = 1, 'anon can read the research catalog');
 select pg_temp.expect_error($$insert into public.scholarship_catalog (id, record, status, official_url_key) values ('wr-y', '{}', 'open_verified', 'k')$$, 'anon cannot add catalog records');
 select pg_temp.expect_error($$select count(*) from public.research_usage$$, 'anon cannot read research usage');
+select pg_temp.expect_error($$select count(*) from public.research_coverage$$, 'anon cannot read research coverage');
+select pg_temp.expect_error($$select count(*) from public.funnel_daily$$, 'anon cannot read funnel counts');
+select pg_temp.expect_error($$select public.increment_funnel(current_date, 'visit', 'direct', 1)$$, 'anon cannot call increment_funnel');
 select pg_temp.expect_error($$select public.delete_own_account()$$, 'anon cannot call delete_own_account');
 
 -- ---------- account deletion ----------
@@ -110,4 +117,14 @@ select pg_temp.expect((select count(*) from public.transcripts where user_id = :
   and (select count(*) from public.transcript_courses where user_id = :a) = 0
   and (select count(*) from public.schools where user_id = :a) = 0, 'deletion cascades to all records');
 select pg_temp.expect((select count(*) from public.transcripts where user_id = :b) = 1, 'other users unaffected');
+-- ---------- server (service role) ----------
+reset role;
+set role service_role;
+select public.increment_funnel(current_date, 'visit', 'instagram', 1);
+select public.increment_funnel(current_date, 'visit', 'instagram', 1);
+reset role;
+select pg_temp.expect((select count from public.funnel_daily where event = 'visit' and source = 'instagram') = 2, 'service role increments funnel counts atomically');
+select pg_temp.expect((select count(*) from information_schema.columns where table_name = 'funnel_daily' and column_name in ('ip', 'user_id', 'session_id', 'url')) = 0, 'funnel counts hold no identifiers');
+insert into public.research_usage (mode, kind, calls, cost_usd) values ('assistant', 'assistant', 1, 0.000412);
+select pg_temp.expect((select cost_usd from public.research_usage where kind = 'assistant') = 0.000412, 'sub-cent costs are kept');
 \echo ALL RLS TESTS PASSED
