@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "ScholarForge — Your achievements. Your future.";
+export const alt = "ScholarForge — Find scholarships made for you.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -29,9 +29,9 @@ export default function OpengraphImage() {
           <div style={{ fontSize: 34, color: "#0B1220", fontFamily: "sans-serif", fontWeight: 600 }}>ScholarForge</div>
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ fontSize: 96, color: "#0B1220", lineHeight: 1.02, letterSpacing: -2 }}>Your future starts on paper.</div>
+          <div style={{ fontSize: 96, color: "#0B1220", lineHeight: 1.02, letterSpacing: -2 }}>Find scholarships made for you.</div>
           <div style={{ fontSize: 30, color: "#475569", marginTop: 24, fontFamily: "sans-serif" }}>
-            Transcripts and résumés for every high school student.
+            Free discovery. Personalized results. Real opportunities.
           </div>
         </div>
       </div>

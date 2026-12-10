@@ -49,3 +49,14 @@ items below need review by qualified counsel before launch.
    disclosure contact before launch.
 9. **Accessibility.** The UI targets WCAG 2.1 AA (keyboard navigation, focus management, reduced
    motion, labelled controls), but no formal audit has been done.
+10. **Scholarship discovery.** Anonymous discovery sends the student's answers to
+    `/api/scholarships/search` for ranking; the server does not store them, but logs and hosting
+    providers may record request metadata. Activity descriptions go to Anthropic only when an API key
+    is configured. Optional questions (financial need, first-generation status) are sensitive:
+    confirm the Privacy Policy describes them, and do not add analytics that capture answers.
+11. **Scholarship data.** Listings must come from official sources and respect each site's terms.
+    Do not scrape sites that prohibit it; prefer provider agreements or official feeds. Re-verify
+    records on a schedule and remove ones that cannot be confirmed.
+12. **Payments.** None are active. Before enabling `PREMIUM_ENFORCED` and a payment provider, add
+    refund and cancellation terms, tax handling, and age-appropriate purchase flows (most users are
+    minors).

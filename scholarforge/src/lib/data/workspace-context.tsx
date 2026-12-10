@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import type { Achievement, DocumentVersion, Goal, Profile, Resume, Transcript, Workspace } from "@/types";
 import { DemoStore, LocalStore, SupabaseStore, isDemoSession, type Change, type WorkspaceStore } from "./store";
 import { sampleWorkspace } from "./sample";
+import { emptyDiscovery } from "@/lib/scholarships/schema";
 import { emptyWorkspace, newResume, newTranscript } from "./factories";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 import { deepClone, nowIso, uid } from "@/lib/utils";
@@ -44,6 +45,7 @@ interface WorkspaceApi {
   deleteVersion: (id: string) => void;
 
   log: (message: string, href?: string) => void;
+  updateDiscovery: (fn: (d: import("@/lib/scholarships/schema").DiscoveryState) => import("@/lib/scholarships/schema").DiscoveryState) => void;
   importWorkspace: (ws: Workspace) => void;
   wipe: () => Promise<void>;
 }
@@ -314,6 +316,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           [{ kind: "goal", id: g.id }],
         ),
       deleteGoal: (id) => mutate((w) => ({ ...w, goals: w.goals.filter((x) => x.id !== id) }), [{ kind: "goal", id, deleted: true }]),
+
+      updateDiscovery: (fn) => mutate((w) => ({ ...w, discovery: fn(w.discovery ?? emptyDiscovery()) }), [{ kind: "discovery" }]),
 
       saveVersion: (type, id, label) => {
         const doc = type === "transcript" ? wsRef.current.transcripts.find((x) => x.id === id) : wsRef.current.resumes.find((x) => x.id === id);

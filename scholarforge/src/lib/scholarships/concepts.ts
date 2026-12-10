@@ -142,8 +142,8 @@ export function profileConcepts(p: StudentProfile): Map<ConceptId, ConceptEviden
     const depth = Math.min(1, 0.6 + 0.1 * years) + (a.competitive && a.competitive !== "none" && a.competitive !== "local" ? 0.1 : 0);
     for (const c of CATEGORY_CONCEPTS[a.category]) add(c, Math.min(1, depth), a.name);
     for (const c of conceptsInText(`${a.name} ${a.role ?? ""} ${a.details ?? ""}`)) add(c, Math.min(1, depth) * 0.9, a.name);
-    if (a.leadership || a.founded || /president|captain|founder|lead|chair|director/i.test(a.role ?? "")) add("leadership", 0.9, `${a.role ?? "Leadership"} in ${a.name}`);
-    if (a.founded) add("entrepreneurship", 0.6, `Founded ${a.name}`);
+    if (a.leadership || a.founded || /president|captain|founder|lead|chair|director/i.test(a.role ?? "")) add("leadership", 0.9, a.role ? `${a.role}, ${a.name}` : a.founded ? `Started ${a.name}` : `Leadership in ${a.name}`);
+    if (a.founded) add("entrepreneurship", 0.6, `Started ${a.name}`);
     if (a.category === "work") add("character", 0.3, a.name);
   }
   for (const m of p.majors) for (const c of conceptsInText(m)) add(c, 0.8, `Interest in studying ${m}`);

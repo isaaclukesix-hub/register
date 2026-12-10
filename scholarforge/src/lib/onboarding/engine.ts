@@ -146,7 +146,7 @@ export function questionsFor(p: StudentProfile): Question[] {
     if (q.id === "activity_categories") {
       for (const a of p.activities) {
         const f = ACTIVITY_FOLLOW_UP[a.category];
-        out.push({ kind: "activity", id: `activity:${a.id}`, stage: "activities", prompt: a.name !== ACTIVITY_LABELS[a.category] ? `Tell us about ${a.name}.` : f.prompt, help: f.help, optional: true, activityId: a.id, category: a.category });
+        out.push({ kind: "activity", id: `activity:${a.id}`, stage: "activities", prompt: a.name !== ACTIVITY_LABELS[a.category] ? `Tell us more about “${a.name}”.` : f.prompt, help: f.help, optional: true, activityId: a.id, category: a.category });
       }
     }
   }

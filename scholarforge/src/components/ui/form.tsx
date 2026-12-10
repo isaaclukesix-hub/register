@@ -135,7 +135,7 @@ export function Segmented<T extends string>({
           className={cn(
             "inline-flex items-center gap-1.5 rounded-md font-medium transition-all [&_svg]:size-3.5",
             size === "sm" ? "h-7 px-3 text-[13px]" : "h-6 px-2 text-xs",
-            value === o.value ? "bg-white text-ink shadow-[0_1px_2px_rgb(15_23_42/0.1),0_0_0_1px_rgb(15_23_42/0.04)]" : "text-slate hover:text-ink",
+            value === o.value ? "bg-white text-ink shadow-[0_1px_2px_rgb(15_23_42/0.1),0_0_0_1px_rgb(15_23_42/0.04)]" : "text-slate-600 hover:text-ink",
           )}
         >
           {o.label}

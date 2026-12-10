@@ -1,5 +1,6 @@
 import { Hero } from "@/components/marketing/hero";
-import { ProductIntro } from "@/components/marketing/intro";
+import { Matching } from "@/components/marketing/matching";
+import { Trust } from "@/components/marketing/trust";
 import { ProductDemo } from "@/components/marketing/demo";
 import { Features } from "@/components/marketing/features";
 import { HowItWorks } from "@/components/marketing/how-it-works";
@@ -12,10 +13,11 @@ export default function HomePage() {
   return (
     <>
       <Hero />
-      <ProductIntro />
+      <HowItWorks />
+      <Matching />
+      <Trust />
       <ProductDemo />
       <Features />
-      <HowItWorks />
       <section id="templates" className="scroll-mt-24 py-24 sm:py-32">
         <div className="mx-auto max-w-[1120px] px-6">
           <Reveal className="mb-12 max-w-2xl">

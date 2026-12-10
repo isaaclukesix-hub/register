@@ -8,9 +8,9 @@ import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
-  { href: "/#product", label: "Product" },
-  { href: "/templates", label: "Templates" },
   { href: "/#how-it-works", label: "How It Works" },
+  { href: "/#matching", label: "Matching" },
+  { href: "/#documents", label: "Transcripts & Résumés" },
   { href: "/resources", label: "Resources" },
 ];
 
@@ -59,8 +59,8 @@ export function MarketingNav() {
           <Link href="/sign-in" className="rounded-md px-3 py-1.5 text-[13.5px] text-ink/70 transition-colors hover:text-ink">
             Sign In
           </Link>
-          <ButtonLink href="/sign-up" variant="dark" size="sm" className="rounded-lg">
-            Start free
+          <ButtonLink href="/discover" variant="dark" size="sm" className="rounded-lg">
+            Find My Scholarships
           </ButtonLink>
         </div>
         <button
@@ -102,8 +102,8 @@ export function MarketingNav() {
                 </motion.li>
               ))}
             </motion.ul>
-            <ButtonLink href="/sign-up" size="lg" className="mt-8 w-full" onClick={() => setOpen(false)}>
-              Start free
+            <ButtonLink href="/discover" size="lg" className="mt-8 w-full" onClick={() => setOpen(false)}>
+              Find My Scholarships
             </ButtonLink>
           </motion.div>
         ) : null}

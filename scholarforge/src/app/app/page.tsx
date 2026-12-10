@@ -9,6 +9,7 @@ import { PageContainer, Panel, SectionTitle, StatTile } from "@/components/app/p
 import { TopbarSlot } from "@/components/app/shell";
 import { GettingStarted, Onboarding } from "@/components/app/onboarding";
 import { GpaChart } from "@/components/app/gpa-chart";
+import { ScholarshipFocus } from "@/components/app/scholarship-focus";
 import { ProgressRing } from "@/components/marketing/widgets";
 import { Button, IconButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/form";
@@ -21,7 +22,7 @@ function greeting() {
 
 export default function OverviewPage() {
   const { ws } = useWorkspace();
-  const empty = !ws.profile.fullName && ws.transcripts.length === 0 && ws.resumes.length === 0 && ws.achievements.length === 0;
+  const empty = !ws.profile.fullName && ws.transcripts.length === 0 && ws.resumes.length === 0 && ws.achievements.length === 0 && !ws.discovery?.saved.length && !ws.discovery?.applications.length;
   return (
     <>
       <TopbarSlot>
@@ -96,6 +97,7 @@ function Dashboard() {
         </div>
       </div>
 
+      <ScholarshipFocus />
       <GettingStarted />
 
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line lg:grid-cols-4">

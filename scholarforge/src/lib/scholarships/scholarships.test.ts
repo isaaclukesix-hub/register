@@ -186,3 +186,17 @@ describe("entitlements", () => {
     expect(can("premium", "curation")).toBe(false);
   });
 });
+
+import { applyHandoff } from "./handoff";
+import { emptyDiscovery } from "./schema";
+describe("profile persistence handoff", () => {
+  it("moves the profile, saved records and feedback into the workspace without duplicates", () => {
+    const rec = fx({ id: "h1" });
+    const h = { profile: senior({ majors: ["Economics"] }), saved: ["h1"], records: [rec, fx({ id: "h2" })] };
+    let d = applyHandoff(emptyDiscovery(), h, { h1: ["useful"] }, "2026-12-10T00:00:00Z");
+    d = applyHandoff(d, h, { h1: ["useful"] }, "2026-12-10T00:00:00Z");
+    expect(d.profile.majors).toEqual(["Economics"]);
+    expect(d.saved.map((s) => s.id)).toEqual(["h1"]);
+    expect(d.feedback).toHaveLength(1);
+  });
+});

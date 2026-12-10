@@ -67,12 +67,20 @@ insert into public.document_versions (user_id, document_id, document_type, label
   from generate_series(1, 35) g;
 select pg_temp.expect((select count(*) from public.document_versions) = 30, 'versions pruned to 30');
 
+-- Discovery data is private to its owner.
+insert into public.student_discovery (user_id, data) values (:b, '{"profile":{}}');
+select pg_temp.expect_error($$insert into public.student_discovery (user_id, data) values ('aaaaaaaa-0000-0000-0000-000000000001', '{}')$$, 'cannot write discovery data for another user');
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+select pg_temp.expect((select count(*) from public.student_discovery) = 0, 'other user cannot read discovery data');
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-0000-0000-000000000002', false);
+
 -- ---------- anonymous ----------
 reset role;
 set role anon;
 select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.expect((select count(*) from public.transcripts) = 0, 'anon cannot read transcripts');
 select pg_temp.expect((select count(*) from public.profiles) = 0, 'anon cannot read profiles');
+select pg_temp.expect_error($$select count(*) from public.student_discovery$$, 'anon has no access to discovery data');
 select pg_temp.expect((select count(*) from public.templates) = 6, 'anon can read templates');
 select pg_temp.expect_error($$select public.delete_own_account()$$, 'anon cannot call delete_own_account');
 

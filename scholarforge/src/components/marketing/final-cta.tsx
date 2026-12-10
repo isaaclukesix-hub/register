@@ -11,15 +11,15 @@ export function FinalCta() {
         <div className="grain -z-10" />
         <Reveal>
           <h2 className="mx-auto max-w-3xl font-display text-[46px] leading-[1] tracking-[-0.025em] text-navy sm:text-[80px] text-balance">
-            You&apos;ve done the work. Now show the world.
+            Find scholarships made for you.
           </h2>
-          <p className="mx-auto mt-6 max-w-md text-[16.5px] text-ink/60">Free to start. Your records stay private, and you can export or delete them at any time.</p>
+          <p className="mx-auto mt-6 max-w-md text-[16.5px] text-ink/60">Free discovery. No account needed to see your results. Your answers stay private.</p>
           <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <ButtonLink href="/sign-up" size="lg" variant="dark" className="group">
-              Start free <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
+            <ButtonLink href="/discover" size="lg" variant="dark" className="group">
+              Find My Scholarships <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
             </ButtonLink>
             <ButtonLink href="/demo" native size="lg" variant="ghost">
-              Or explore the sample first
+              Explore a sample workspace
             </ButtonLink>
           </div>
         </Reveal>

@@ -24,6 +24,7 @@ import type {
   Workspace,
 } from "@/types";
 import { emptyWorkspace } from "./factories";
+import { discoveryStateSchema } from "@/lib/scholarships/schema";
 import { defaultPolicy } from "@/lib/gpa/scales";
 
 export type Change =
@@ -33,7 +34,8 @@ export type Change =
   | { kind: "achievement"; id: string; deleted?: boolean }
   | { kind: "goal"; id: string; deleted?: boolean }
   | { kind: "version"; id: string; deleted?: boolean }
-  | { kind: "activity"; id: string };
+  | { kind: "activity"; id: string }
+  | { kind: "discovery" };
 
 export interface WorkspaceStore {
   mode: "local" | "cloud" | "demo";
@@ -57,6 +59,10 @@ export function migrateWorkspace(raw: unknown): Workspace {
   const ws = { ...base, ...(raw as Partial<Workspace>) };
   // Fill policy fields introduced after a workspace was first saved.
   ws.transcripts = (ws.transcripts ?? []).map((t) => ({ ...t, policy: { ...defaultPolicy(), ...t.policy } }));
+  if (ws.discovery) {
+    const d = discoveryStateSchema.safeParse(ws.discovery);
+    ws.discovery = d.success ? d.data : undefined;
+  }
   return ws;
 }
 
@@ -191,6 +197,9 @@ export class SupabaseStore implements WorkspaceStore {
         this.q(this.sb.from("document_versions").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(100)),
         this.q(this.sb.from("activity_log").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(30)),
       ]);
+    // Older databases may not have run migration 0003 yet; treat that as "no discovery data".
+    const discoveryRows = await this.q(this.sb.from("student_discovery").select("data").eq("user_id", uid)).catch(() => [] as Row[]);
+    const discoveryParsed = discoveryStateSchema.safeParse((discoveryRows as Row[])[0]?.data);
 
     const p = (profileRows as Row[])[0] ?? {};
     const profile: Profile = {
@@ -315,6 +324,7 @@ export class SupabaseStore implements WorkspaceStore {
       activity: (activity as Row[]).map(
         (e): ActivityEvent => ({ id: e.id as string, message: e.message as string, href: nn(e.href as string), createdAt: e.created_at as string }),
       ),
+      discovery: discoveryParsed.success ? discoveryParsed.data : undefined,
     };
     return ws;
   }
@@ -331,6 +341,10 @@ export class SupabaseStore implements WorkspaceStore {
   async persist(change: Change, ws: Workspace): Promise<void> {
     const user_id = this.userId;
     switch (change.kind) {
+      case "discovery": {
+        if (ws.discovery) await this.q(this.sb.from("student_discovery").upsert({ user_id, data: ws.discovery, updated_at: new Date().toISOString() }));
+        return;
+      }
       case "profile": {
         const p = ws.profile;
         await this.q(

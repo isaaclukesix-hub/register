@@ -1,9 +1,23 @@
 # ScholarForge
 
-High school transcripts and résumés for homeschool, private, public and co-op students.
-*Your achievements. Your future.*
+**Find scholarships made for you.** Free, personalized scholarship discovery for high school
+students, plus tools to organize applications, transcripts and résumés.
 
-ScholarForge is a Next.js App Router application with a marketing site, a workspace dashboard,
+- **Discovery** (`/discover`, no account): an adaptive questionnaire, a staged search over verified
+  scholarship records, and ranked results that explain why each one matches. See
+  [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for the matching method and data rules.
+- **Applications** (`/app/scholarships`): saved scholarships, a per-application workspace with an
+  official vs. suggested checklist, essays, recommenders, notes and linked documents.
+- **Founder testing** (`/founder`): see [docs/FOUNDER_TESTING.md](./docs/FOUNDER_TESTING.md).
+- **Motion system**: see [docs/MOTION.md](./docs/MOTION.md).
+
+> The verified scholarship catalog ships **empty**: official scholarship sites could not be reached
+> from the build environment, so no record could be verified, and none were invented. Add records
+> through the founder curation tool or by appending verified entries to
+> `src/data/scholarships/verified.json`. Until then, discovery honestly reports that no verified
+> scholarships are connected.
+
+The workspace is a Next.js App Router application with a marketing site, a dashboard,
 a split-screen transcript builder with a tested GPA engine, a résumé builder with drag-and-drop
 sections and multiple versions, an achievement profile, a server-side AI writing assistant, and
 server-rendered PDF export.
@@ -33,7 +47,9 @@ per IP) but the AI assistant and file import require an account.
 | `npm run build` / `npm start` | Production build and server |
 | `npm run lint` | ESLint (Next core-web-vitals + TypeScript) |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Vitest unit tests (GPA engine, import parser, document review) |
+| `npm test` | Vitest unit tests (GPA engine, import, review, questionnaire, matching, checklists, entitlements, founder access) |
+| `node e2e/discover.e2e.mjs [url]` | Browser journey for discovery and applications (needs a running build; uses fictional fixtures) |
+| `node e2e/responsive.e2e.mjs [url]` | Horizontal-overflow check at 320–1920 px |
 | `supabase/tests/run.sh` | Applies the migrations to a scratch PostgreSQL database and runs the RLS tests |
 
 ## Architecture
@@ -146,6 +162,8 @@ app chrome, and filenames are descriptive (`Morgan_Avery_Transcript_2027.pdf`,
 | `ANTHROPIC_API_KEY` | For the assistant | **No** | Server-side only. Never prefix with `NEXT_PUBLIC_` |
 | `ANTHROPIC_MODEL` | No | No | Model override; default `claude-opus-5-5` |
 | `CHROMIUM_EXECUTABLE_PATH` | No | No | Leave empty on Vercel; set for Docker/VMs |
+| `FOUNDER_ACCESS_CODE` | No | **No** | 12+ character secret that unlocks founder testing at `/founder`. Unset = founder mode off |
+| `PREMIUM_ENFORCED` | No | No | Leave unset. `true` would restrict premium tools to paying users; no payment provider is integrated |
 
 Without the Supabase variables the deployment runs in local workspace mode (no accounts; data
 stays in each visitor's browser). Do not collect real student data in production until the items

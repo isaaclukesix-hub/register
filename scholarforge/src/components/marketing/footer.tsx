@@ -46,7 +46,7 @@ export function MarketingFooter() {
         <div className="col-span-2 max-w-xs md:col-span-1">
           <Wordmark />
           <p className="mt-4 text-sm leading-relaxed text-slate">
-            Your achievements. Your future. Transcripts and résumés for homeschool, private, public and co-op students.
+            Find scholarships made for you. Free discovery, official sources, and tools to organize every application.
           </p>
         </div>
         {COLUMNS.map((c) => (

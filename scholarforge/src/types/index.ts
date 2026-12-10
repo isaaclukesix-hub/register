@@ -468,4 +468,6 @@ export interface Workspace {
   goals: Goal[];
   versions: DocumentVersion[];
   activity: ActivityEvent[];
+  /** Scholarship profile, saved scholarships, applications and feedback. */
+  discovery?: import("@/lib/scholarships/schema").DiscoveryState;
 }

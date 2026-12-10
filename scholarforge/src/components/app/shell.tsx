@@ -108,7 +108,7 @@ function ShellInner({ children }: { children: ReactNode }) {
         return;
       }
       if (Date.now() - gPressed.current < 900) {
-        const map: Record<string, string> = { o: "/app", t: "/app/transcripts", r: "/app/resumes", g: "/app/records", a: "/app/activities", h: "/app/achievements", i: "/app/assistant", s: "/app/settings" };
+        const map: Record<string, string> = { o: "/app", c: "/app/scholarships", t: "/app/transcripts", r: "/app/resumes", g: "/app/records", a: "/app/activities", h: "/app/achievements", i: "/app/assistant", s: "/app/settings" };
         const href = map[e.key.toLowerCase()];
         if (href) {
           e.preventDefault();

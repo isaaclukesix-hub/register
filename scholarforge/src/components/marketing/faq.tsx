@@ -7,6 +7,22 @@ import { Eyebrow, Reveal } from "./reveal";
 
 export const FAQS = [
   {
+    q: "Is scholarship discovery really free?",
+    a: "Yes. Answering the questions, seeing your matches, reading why each one fits and saving them are free, with no account required. Premium tools for organizing applications may be offered later; payments are not active today.",
+  },
+  {
+    q: "Where do the scholarships come from?",
+    a: "Each listing comes from the provider’s official page, records where it came from and shows when its details were last checked. Expired listings are left out. If no verified listings match you, ScholarForge says so instead of padding the results.",
+  },
+  {
+    q: "How are matches decided?",
+    a: "Your answers are turned into themes (a finance club points to business, economics and leadership, for example) and compared with what each scholarship looks for. Eligibility is checked separately: what you meet, what you don’t, and what you need to confirm. The fit label describes how well a scholarship matches your profile. It is not your chance of winning.",
+  },
+  {
+    q: "Do I have to share sensitive information?",
+    a: "No. Questions about financial need or being a first-generation student are optional, and ScholarForge never guesses things like these from your other answers. When you describe your activities in your own words, you confirm what was understood before it is used.",
+  },
+  {
     q: "Can homeschool students use ScholarForge?",
     a: "Yes. ScholarForge was designed with homeschool families in mind. You can record courses from home instruction, co-ops, online providers and community colleges, name the parent or administrator who issues the transcript, and print a clear statement of your grading policy. Requirements for homeschool records vary by state and by the institution receiving them, so check what each school or program asks for.",
   },

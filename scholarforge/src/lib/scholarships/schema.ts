@@ -171,7 +171,8 @@ export type Feedback = z.infer<typeof feedbackSchema>;
 
 export const discoveryStateSchema = z.object({
   profile: studentProfileSchema,
-  saved: z.array(z.string()).default([]),
+  /** Snapshots of saved scholarships, so they display even if a source goes away. */
+  saved: z.array(scholarshipSchema).default([]),
   applications: z.array(applicationSchema).default([]),
   feedback: z.array(feedbackSchema).default([]),
   /** Records the student (or founder) curated from official pages. Private to them. */

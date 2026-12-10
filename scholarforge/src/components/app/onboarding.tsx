@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ArrowRight, Check, FileText, ScrollText, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Compass, FileText, ScrollText, X } from "lucide-react";
 import { useWorkspace } from "@/lib/data/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/form";
@@ -75,9 +75,20 @@ export function Onboarding() {
       <AnimatePresence mode="wait" initial={false}>
         {step === 0 ? (
           <motion.div key="choose" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25, ease }}>
-            <h1 className="font-display text-[40px] leading-[1.04] tracking-[-0.02em] text-navy sm:text-[46px]">What would you like to make first?</h1>
-            <p className="mt-3 text-[14.5px] text-slate">You can add the other one at any time. Both draw on the same records.</p>
+            <h1 className="font-display text-[40px] leading-[1.04] tracking-[-0.02em] text-navy sm:text-[46px]">Where would you like to start?</h1>
+            <p className="mt-3 text-[14.5px] text-slate">You can do the rest at any time. Everything draws on the same profile.</p>
             <div className="mt-9 divide-y divide-line border-y border-line">
+              <Link
+                href="/discover"
+                className="group flex w-full items-start gap-4 py-5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+              >
+                <Compass className="mt-0.5 size-5 shrink-0 text-slate transition-colors group-hover:text-brand" strokeWidth={1.5} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15.5px] font-medium text-ink">Find scholarships</span>
+                  <span className="mt-1 block text-[13.5px] leading-relaxed text-slate">Answer a few questions and see scholarships that fit you, with the reasons for each.</span>
+                </span>
+                <ArrowRight className="mt-1 size-4 shrink-0 text-slate transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
+              </Link>
               {CHOICES.map((c) => (
                 <button
                   key={c.value}

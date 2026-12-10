@@ -19,18 +19,18 @@ export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:300
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "ScholarForge — High school transcripts and résumés",
+    default: "ScholarForge — Find scholarships made for you",
     template: "%s · ScholarForge",
   },
   description:
-    "Build professional high school transcripts and résumés that capture everything you've accomplished. Accurate GPA calculation, print-ready PDFs, and an assistant that never invents achievements.",
+    "Discover scholarships that match your grades, interests, experiences and plans, with the reasons for every match. Free discovery, official sources, and tools to organize your applications.",
   applicationName: "ScholarForge",
-  keywords: ["high school transcript", "homeschool transcript", "student résumé", "GPA calculator", "college application"],
+  keywords: ["scholarships", "scholarship finder", "high school transcript", "homeschool transcript", "student résumé", "GPA calculator", "college application"],
   openGraph: {
     type: "website",
     siteName: "ScholarForge",
-    title: "ScholarForge — Your achievements. Your future.",
-    description: "Professional high school transcripts and résumés for homeschool, private, public and co-op students.",
+    title: "ScholarForge — Find scholarships made for you",
+    description: "Free discovery. Personalized results. Real opportunities.",
   },
   twitter: { card: "summary_large_image" },
 };
